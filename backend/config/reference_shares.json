@@ -1,0 +1,8 @@
+{
+  "_comment": "TRD 9 thin history: when even the portfolio has fewer than 15 finished steps, a step's typical time is its reference share of the property's median turn length (the generator's reference shares, renormalised over the steps in the plan), with estimate_level = rule.",
+  "shares": {"Inspection": 0.08, "Repairs": 0.28, "Paint": 0.20, "Flooring": 0.20, "Cleaning": 0.10, "Final QA": 0.06,
+             "Pest Control": 0.03, "Grounds": 0.04, "Re-Key": 0.03, "Preventative Maintenance": 0.04, "In-House Punch": 0.06},
+  "lag_share": 0.08,
+  "assign_part_of_lag": 0.4,
+  "default_turn_working_days": 12.0
+}

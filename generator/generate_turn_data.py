@@ -39,12 +39,28 @@ AS_OF_DATE = date(2026, 12, 16)
 AS_OF = datetime(2026, 12, 16, 17, 0)  # history ends at close of business, local time
 ML_CUTOFF = date(2026, 7, 1)
 
-STEPS = ["Inspection", "Repairs", "Paint", "Flooring", "Cleaning", "Final QA"]
-SHARE = {"Inspection": .08, "Repairs": .28, "Paint": .20, "Flooring": .20, "Cleaning": .10, "Final QA": .06}
+# Each work order type is its own step. STEPS is the usual order; a turn's real order varies between Inspection (first) and
+# Final QA (last), and each step waits for the one before it in that turn's order (D22, strictly one after another).
+STEPS = ["Inspection", "Repairs", "Paint", "Pest Control", "Grounds", "Flooring", "Cleaning", "Re-Key", "Preventative Maintenance",
+         "In-House Punch", "Final QA"]
+SHARE = {"Inspection": .08, "Repairs": .28, "Paint": .20, "Flooring": .20, "Cleaning": .10, "Final QA": .06,
+         "Pest Control": .03, "Grounds": .04, "Re-Key": .03, "Preventative Maintenance": .04, "In-House Punch": .06}
+# The problem neighborhood (overlay): flooring is more often needed there and runs 2 to 5 working days over. Keep its presence moderate:
+# if the problem neighborhood does about half of all flooring jobs, the property-wide flooring baseline is mostly its own slow times
+# and the overrun no longer shows against the plan (decision D25: neighborhood is not a baseline scope).
+FLOORING_PRESENCE = .50  # elsewhere
+PROBLEM_FLOORING_PRESENCE = .90
+PROBLEM_FLOORING_OVERRUN_P = .95
+PROBLEM_FLOORING_OVERRUN_WD = (2.0, 5.0)
+PRESENCE = {"Repairs": .70, "Paint": .85, "Pest Control": .25, "Grounds": .30, "Re-Key": .25, "Preventative Maintenance": .15,
+            "In-House Punch": .60}  # Flooring: .35, or .60 in the problem neighborhood. Inspection, Cleaning and Final QA always.
 LAG_SHARE = 0.08
-STEP_WORK_TYPE = {  # D8: the app maps these back with its own step_map.json
-    "Inspection": "Final Move Out Inspection", "Repairs": "Make Ready Repairs", "Paint": "Unit Paint",
-    "Flooring": "COM-Flooring", "Cleaning": "Make Ready Cleaning", "Final QA": "Final Walk Through"}
+STEP_WORK_TYPE = {  # real work order names (the client's UI adds " - <unit>"); the engine maps them with step_map.json
+    "Inspection": "Unit Turn Inspection", "Repairs": "Make Ready Repairs", "Paint": "COM Painting",
+    "Flooring": "COM Flooring", "Cleaning": "COM Cleaning", "Final QA": "Final QA Walk", "Pest Control": "COM Pest Control",
+    "Grounds": "COM Grounds", "Re-Key": "COM Re-Key", "Preventative Maintenance": "Preventative Maintenance",
+    "In-House Punch": "COM In-House Punch"}
+PRE_MOVE_OUT_WORK_TYPES = ["Pre Move Out Inspection", "Final Move Out Inspection"]  # before move-out: not steps of the turn
 WORK_TYPE_STEP = {v: k for k, v in STEP_WORK_TYPE.items()}
 STEP_MAP_PATH = Path(__file__).resolve().parents[1] / "backend" / "config" / "step_map.json"
 
@@ -60,24 +76,37 @@ def load_step_map() -> dict:
 STEP_MAP = load_step_map()
 
 
-def map_step(record_type: str, work_type: str) -> str:
+def _rule(record_type: str, work_type: str) -> dict | None:
     for r in STEP_MAP["rules"]:
         if r.get("record_type") not in (None, record_type):
             continue
         if work_type in r.get("work_type_equals", []) or any(k in work_type for k in r.get("work_type_contains", [])):
-            return r["step"]
-    return STEP_MAP["fallback"]["step"]
+            return r
+    return None
+
+
+def map_step(record_type: str, work_type: str) -> str | None:
+    """The engine's mapping: a step name, or None when the work is excluded from the turn (it happens before move-out)."""
+    r = _rule(record_type, work_type)
+    return STEP_MAP["fallback"]["step"] if r is None else r["step"]
+
+
+def is_rework_type(record_type: str, work_type: str) -> bool:
+    r = _rule(record_type, work_type)
+    return bool(r and r.get("rework"))
 
 
 REPAIR_ITEMS = ["Plumbing Repair", "Drywall Patch", "Door Hardware", "Appliance Repair", "Electrical Fixture",
                 "Blinds and Screens", "HVAC Service", "Cabinet Repair"]
-FOLLOWUP_WORK_TYPE = "Punch List Repairs"  # created after a failed Final QA; the engine reads it as Final QA rework (D21)
+FOLLOWUP_WORK_TYPE = "Final QA Work Order"  # work for failed items, created after a failed Final QA: Final QA rework (D21)
 POST_WO_TYPES = ["Plumbing", "HVAC", "Appliance", "Electrical", "Lock and Key", "Pest Control", "Faucet Leak"]
 
 def check_step_map() -> None:
     bad = [(st, wt) for st, wt in STEP_WORK_TYPE.items()
            if map_step("Inspection" if st == "Inspection" else "Technician Work", wt) != st]
     bad += [("Repairs", wt) for wt in REPAIR_ITEMS if map_step("Technician Work", wt) != "Repairs"]
+    bad += [("excluded", wt) for wt in PRE_MOVE_OUT_WORK_TYPES if map_step("Inspection", wt) is not None]
+    bad += [("rework", FOLLOWUP_WORK_TYPE)] if not is_rework_type("Technician Work", FOLLOWUP_WORK_TYPE) else []
     if bad:
         raise RuntimeError(f"work types drifted from {STEP_MAP_PATH.name}: {bad}")
 
@@ -469,6 +498,7 @@ def plan_turns(P, rng, hist_start: date, n_inflight: int) -> list[SimpleNamespac
     names = [n["name"] for n in P.neighs]
     all_dates = [(d, False) for d in specs] + [(d, True) for d in inflight]
     n_forced_seen = 0
+    qa_case_done = False  # one in-flight turn is planted with a failed Final QA and no retry booked yet (D21)
     for d, inf in all_dates:
         cand = None
         forced = inf and n_forced_seen < forced_n
@@ -484,10 +514,12 @@ def plan_turns(P, rng, hist_start: date, n_inflight: int) -> list[SimpleNamespac
         if forced:
             n_forced_seen += 1
         serial += 1
+        qa_case = bool(inf and not forced and n_forced_seen >= forced_n and not qa_case_done)
+        qa_case_done = qa_case_done or qa_case
         r = units.iloc[cand]
         out.append(SimpleNamespace(serial=serial, move_out=d, unit_idx=cand, hmy=int(r.unit_hmy), unit_code=r.unit_code,
                                    bed=int(r.number_of_bedrooms), baths=float(r.number_of_bathrooms), area=int(r.gross_area),
-                                   neigh=r.neighborhood_name, neigh_id=r.neighbourhood_id, inflight=inf, forced=forced))
+                                   neigh=r.neighborhood_name, neigh_id=r.neighbourhood_id, inflight=inf, forced=forced, qa_case=qa_case))
     return out
 
 
@@ -518,8 +550,10 @@ def pick_resource(P, step: str, rng) -> SimpleNamespace:
         return vend(P.paint_v) if (P.paint_v and r < .65) else tech()
     if step == "Repairs":
         return vend(P.rep_v) if (P.rep_v and r < .30) else tech()
-    qa = [t for t in P.techs if t.qa]
-    return qa[int(rng.integers(len(qa)))]
+    if step == "Final QA":
+        qa = [t for t in P.techs if t.qa]
+        return qa[int(rng.integers(len(qa)))]
+    return tech()  # Pest Control, Grounds, Re-Key, Preventative Maintenance, In-House Punch
 
 
 _VCACHE: dict = {}
@@ -535,29 +569,33 @@ def vendor_staff(P, code: str) -> SimpleNamespace:
     return _VCACHE[key]
 
 
-def preds_of(step: str, pres: dict) -> list[str]:
-    """D22: each step waits for the previous step present in the turn. No overlap."""
-    order = [x for x in STEPS if pres[x]]
+def preds_of(step: str, order: list[str]) -> list[str]:
+    """D22: each step waits for the step before it in this turn's order. No overlap."""
     i = order.index(step)
     return [] if i == 0 else [order[i - 1]]
 
 
-def sim_turn(P, spec, calib, rng, vstress: dict, extra_wd: float = 0.0, comps: bool = True) -> SimpleNamespace:
+def sim_turn(P, spec, calib, rng, vstress: dict, extra_wd: float = 0.0, comps: bool = True,
+             force_qa_fail: bool = False) -> SimpleNamespace:
     cal, c = P.cal, P.c
     mo = datetime.combine(spec.move_out, time(8, 0))
     D = lambda x: cal.wdelta(mo, x)  # working days since move-out (D18): lags, gaps and the plan are all on this axis
     bed = spec.bed
     problem = spec.neigh == P.problem
-    pres = {"Inspection": True, "Cleaning": True, "Final QA": True, "Repairs": rng.random() < .70, "Paint": rng.random() < .85,
-            "Flooring": rng.random() < (.60 if problem else .35)}
-    steps = [s for s in STEPS if pres[s]]
+    pres = {"Inspection": True, "Cleaning": True, "Final QA": True, "Flooring": rng.random() < (PROBLEM_FLOORING_PRESENCE if problem else FLOORING_PRESENCE)}
+    for name_, p_ in PRESENCE.items():
+        pres[name_] = rng.random() < p_
+    # Inspection first, Final QA last; the work in between happens in a varying order, mostly the usual one
+    middle = [x for x in STEPS[1:-1] if pres[x]]
+    keys = {x: STEPS.index(x) + float(rng.normal(0, 1.3)) for x in middle}
+    steps = ["Inspection"] + sorted(middle, key=keys.get) + ["Final QA"]
     tot = sum(SHARE[s] for s in steps)
     TW = max(3.0, c["avg"] * 5 / 7 * calib.dur + (1.0 if bed >= 3 else -.5 if bed == 0 else 0.0))
     dtyp = {s: max(.15, SHARE[s] / tot * (1 - LAG_SHARE) * TW) for s in steps}
     lag_typ_wd = min(max(.3 * c["lag"] / K, .08), .8)
     cm = cycle_mult(P, spec.move_out)
     turn_mult = lognorm(rng, .33)
-    preds = {s: preds_of(s, pres) for s in steps}
+    preds = {s: preds_of(s, steps) for s in steps}
     # generator plan: the typical chain, in working days from move-out (hidden, used for ground truth only)
     plan = {}
     for s in steps:
@@ -642,15 +680,15 @@ def sim_turn(P, spec, calib, rng, vstress: dict, extra_wd: float = 0.0, comps: b
             if s in st.over and st.overlay:
                 ov.add("overrun")
         dur = dtyp[s] * mult
-        if s == "Flooring" and problem and rng.random() < .85:
-            dur += rng.uniform(2, 5)
+        if s == "Flooring" and problem and rng.random() < PROBLEM_FLOORING_OVERRUN_P:
+            dur += rng.uniform(*PROBLEM_FLOORING_OVERRUN_WD)
             ov.add("overrun")
         if s == first_trade:
             dur += extra_wd
         work_end = cal.add_work(start, dur)
         end1 = cal.snap(work_end + timedelta(days=wait)) if wait else work_end
         att = [dict(ss=sched, se=sched_end, st=start, en=end1, we=work_end, status="Completed", wait=wait, wkind=wkind)]
-        fail = (s == "Final QA" and rng.random() < c["qa_fail"]) or (s not in ("Inspection", "Final QA") and n_li == 1 and rng.random() < .03)
+        fail = (s == "Final QA" and (force_qa_fail or rng.random() < c["qa_fail"])) or (s not in ("Inspection", "Final QA") and n_li == 1 and rng.random() < .03)
         end = end1
         punch = None
         if fail:
@@ -716,10 +754,15 @@ def simulate_property(P, specs, seed: int, vstress: dict) -> list[SimpleNamespac
         if not sp.inflight:
             sims.append(sim_turn(P, sp, calib, np.random.default_rng([seed, P.idx, sp.serial, 0]), vstress))
             continue
-        for k in range(1, 81):
+        for k in range(1, 401 if sp.qa_case else 301):
             rng = np.random.default_rng([seed, P.idx, sp.serial, k])
             extra = (float(rng.uniform(2, 6)) * (1 + k // 10)) if sp.forced else 0.0
-            t = sim_turn(P, sp, calib, rng, vstress, extra_wd=extra)
+            t = sim_turn(P, sp, calib, rng, vstress, extra_wd=extra, force_qa_fail=sp.qa_case)
+            if sp.qa_case:
+                a_ = t.res["Final QA"]["att"]  # failed before the data date, retry not booked until after it
+                if len(a_) == 2 and a_[0]["en"] <= AS_OF < a_[1]["assigned"]:
+                    break
+                continue
             behind = any(t.plan[s]["pf_dt"] < AS_OF < t.res[s]["end"] for s in t.steps)
             if t.qa_end > AS_OF and (behind or not sp.forced):
                 break
@@ -987,6 +1030,40 @@ def build_tables(P_list, sims_by_prop, seed: int) -> dict[str, pd.DataFrame]:
                     for comp, days in four.items():
                         T["ground_truth"].append(dict(turn_id=t.turn_id, unit_hmy=sp.hmy, step_name=s, component=comp,
                                                       days=round(days, 6), synthetic_overlay=flag[comp]))
+            # Pre Move Out Inspection and Final Move Out Inspection happen BEFORE move-out, so they are not steps of the turn
+            # (step_map.json excludes them). They still carry the turn's move_out_date, as csp-be propagates it (D10).
+            prng = np.random.default_rng([seed, P.idx, sp.serial, 55])
+            for wt_pm, back in zip(PRE_MOVE_OUT_WORK_TYPES, (int(prng.integers(4, 11)), 1)):
+                day = mo_s - timedelta(back)
+                while day.weekday() >= 5 or day in P.cal.h:
+                    day -= timedelta(1)
+                begin = datetime.combine(day, time(9 if wt_pm.startswith("Pre") else 13, 0))
+                assigned_pm, a_start_pm, a_end_pm = begin - timedelta(minutes=30), begin + timedelta(minutes=5), begin + timedelta(minutes=55)
+                tech_pm = P.techs[int(prng.integers(len(P.techs)))]
+                n.wo += 1; n.li += 1; n.sa += 1; n.ts += 1
+                pw, pl_, ps_ = f"WOI-{n.wo:07d}", f"WLI-{n.li:07d}", f"SAI-{n.sa:07d}"
+                T["work_order"].append(dict(
+                    workorder_identifier=pw, workorder_number=f"WO-{n.wo:07d}", record_type="Inspection",
+                    problem_description=f"{wt_pm} at {sp.unit_code}", description=f"{wt_pm} for unit {sp.unit_code}",
+                    status="Work_Completed", technician_notes=None, work_steps_ready=True, created_date=DS(day), work_type=wt_pm,
+                    unit_hmy=sp.hmy, created_at=ISO(P, datetime.combine(day, time(8, 0))), updated_at=ISO(P, a_end_pm)))
+                T["work_order_line_item"].append(dict(
+                    workorder_line_item_identifier=pl_, line_item_number=f"LI-{n.li:07d}", status="Work_Completed", work_type=wt_pm,
+                    follow_up_work_required=False, technician_notes=None, description=wt_pm, workorder_identifier=pw,
+                    created_at=ISO(P, datetime.combine(day, time(8, 0))), updated_at=ISO(P, a_end_pm)))
+                T["service_appointments"].append(dict(
+                    service_appointment_id=ps_, appointment_number=f"SA-{n.sa:07d}", scheduled_start=ISO(P, begin),
+                    scheduled_end=ISO(P, a_end_pm), actual_start=ISO(P, a_start_pm), actual_end=ISO(P, a_end_pm), status="Completed",
+                    due_date=DS(day), workorder_identifier=pw, workorder_number=f"WO-{n.wo:07d}", workorder_line_item_identifier=pl_,
+                    workorder_record_type="Inspection", work_type=wt_pm, duration=50, move_out_date=DS(mo_s), date_of_work=DS(day),
+                    property_code=P.code, unit_code=sp.unit_code, unit_hmy=sp.hmy, created_at=ISO(P, assigned_pm), updated_at=ISO(P, a_end_pm)))
+                T["com_schedules"].append(dict(
+                    service_appointment_id=ps_, resource_id=tech_pm.rid, resource_type="internal", offer_status="Completed",
+                    scheduled_at=ISO(P, assigned_pm), created_at=ISO(P, assigned_pm), updated_at=ISO(P, a_end_pm), is_deleted=False))
+                T["time_sheet_entry"].append(dict(
+                    id=uid("ts", n.ts), start_time=ISO(P, a_start_pm), end_time=ISO(P, a_end_pm), description="Work in progress",
+                    is_clock_in_bypassed=False, is_clock_out_bypassed=False, is_auto_clocked_out=False, service_appointment_id=ps_,
+                    created_at=ISO(P, a_start_pm), updated_at=ISO(P, a_end_pm)))
             # post move-in work orders (quality escapes, C30). No appointments, so they never join a turn.
             if not inflight and t.move_in <= AS_OF_DATE:
                 for _ in range(t.wo30):
@@ -1373,7 +1450,8 @@ def validate(P_list, sims_by_prop, T, ml, vstress_unused, out: Path, run_model: 
     # turn structure, predecessors, ground truth recomputed from source tables
     work = sa[(sa.status != "Canceled")].copy()
     # D8 mapping from the engine's own file; D21: follow-up work after a failed Final QA is Final QA rework
-    work["step"] = [("Final QA" if wt == FOLLOWUP_WORK_TYPE else map_step(rt, wt)) for rt, wt in zip(work.workorder_record_type, work.work_type)]
+    work["step"] = [map_step(rt, wt) for rt, wt in zip(work.workorder_record_type, work.work_type)]  # None = before move-out
+    work = work[work.step.notna()]
     gt = T["ground_truth"]
     gtp = gt.pivot_table(index=["turn_id", "step_name"], columns="component", values="days", aggfunc="sum", fill_value=0.0)
     for c_ in ["carried_over", "late_assignment", "late_start", "overrun"]:
@@ -1394,7 +1472,7 @@ def validate(P_list, sims_by_prop, T, ml, vstress_unused, out: Path, run_model: 
             gs = gs.sort_values(["actual_start_l", "scheduled_start_l"])
             # finished = the last appointment that is not closed is Completed (TRD 8.1); a failed attempt with no retry booked is not finished
             # follow-up (rework) work is detail under Final QA: it never finishes the step, only a Final QA walk does
-            walks = gs[gs.work_type != FOLLOWUP_WORK_TYPE]
+            walks = gs[[not is_rework_type(rt, wt) for rt, wt in zip(gs.workorder_record_type, gs.work_type)]]
             done = (len(walks) > 0 and walks.status.iloc[-1] == "Completed" and gs.status.isin(["Completed", "Cannot Complete"]).all()
                     and gs.actual_end_l.notna().all() and gs.asg_l.notna().all())
             info[s] = dict(done=done, start=gs.actual_start_l.min(), end=gs.actual_end_l.max(), asg=gs.asg_l.min(), ss=gs.scheduled_start_l.min(),
@@ -1477,6 +1555,9 @@ def validate(P_list, sims_by_prop, T, ml, vstress_unused, out: Path, run_model: 
         behind = [t for t in infl if any(t.plan[s]["pf_dt"] < AS_OF < t.res[s]["end"] for s in t.steps)]
         nb = len({t.spec.neigh for t in behind})
         rep.add("warn", "in-flight turns: >=3 behind plan across >=2 neighborhoods", P.code, ">=3 / >=2", f"{len(behind)} / {nb}", "", len(behind) >= 3 and nb >= 2)
+        no_retry = [t for t in infl if len(t.res["Final QA"]["att"]) == 2
+                    and t.res["Final QA"]["att"][0]["en"] <= AS_OF < t.res["Final QA"]["att"][1]["assigned"]]
+        rep.add("warn", "in-flight: a failed Final QA with no retry booked yet (D21)", P.code, ">=1", len(no_retry), "", len(no_retry) >= 1)
         rep.add("warn", "in-flight turns per unit count (%)", P.code, "3 to 5", round(100 * len(infl) / c["units"], 1), "", 2.5 <= 100 * len(infl) / c["units"] <= 5.5)
     # stories: vendors and technicians, from ground truth
     names = {r.resource_id: r.name for r in T["resource"].itertuples()}
