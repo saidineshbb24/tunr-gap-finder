@@ -18,6 +18,7 @@ from __future__ import annotations
 
 import argparse
 import bisect
+import json
 import math
 import sys
 import time as _time
@@ -45,10 +46,43 @@ STEP_WORK_TYPE = {  # D8: the app maps these back with its own step_map.json
     "Inspection": "Final Move Out Inspection", "Repairs": "Make Ready Repairs", "Paint": "Unit Paint",
     "Flooring": "COM-Flooring", "Cleaning": "Make Ready Cleaning", "Final QA": "Final Walk Through"}
 WORK_TYPE_STEP = {v: k for k, v in STEP_WORK_TYPE.items()}
+STEP_MAP_PATH = Path(__file__).resolve().parents[1] / "backend" / "config" / "step_map.json"
+
+
+def load_step_map() -> dict:
+    """The engine's own mapping file (decision D8). The generator checks every work_type it emits against it (C4)."""
+    try:
+        return json.loads(STEP_MAP_PATH.read_text())
+    except (OSError, ValueError) as e:
+        raise RuntimeError(f"cannot read {STEP_MAP_PATH}: {e}") from e
+
+
+STEP_MAP = load_step_map()
+
+
+def map_step(record_type: str, work_type: str) -> str:
+    for r in STEP_MAP["rules"]:
+        if r.get("record_type") not in (None, record_type):
+            continue
+        if work_type in r.get("work_type_equals", []) or any(k in work_type for k in r.get("work_type_contains", [])):
+            return r["step"]
+    return STEP_MAP["fallback"]["step"]
+
+
 REPAIR_ITEMS = ["Plumbing Repair", "Drywall Patch", "Door Hardware", "Appliance Repair", "Electrical Fixture",
                 "Blinds and Screens", "HVAC Service", "Cabinet Repair"]
+FOLLOWUP_WORK_TYPE = "Punch List Repairs"  # created after a failed Final QA; the engine reads it as Final QA rework (D21)
 POST_WO_TYPES = ["Plumbing", "HVAC", "Appliance", "Electrical", "Lock and Key", "Pest Control", "Faucet Leak"]
 
+def check_step_map() -> None:
+    bad = [(st, wt) for st, wt in STEP_WORK_TYPE.items()
+           if map_step("Inspection" if st == "Inspection" else "Technician Work", wt) != st]
+    bad += [("Repairs", wt) for wt in REPAIR_ITEMS if map_step("Technician Work", wt) != "Repairs"]
+    if bad:
+        raise RuntimeError(f"work types drifted from {STEP_MAP_PATH.name}: {bad}")
+
+
+check_step_map()
 VOL_IDX = [.80, .80, .92, .95, 1.00, 1.35, 1.51, 1.14, 1.01, .98, .70, .83]
 CYC_IDX = [1.03, .99, .99, 1.00, .98, .87, .91, 1.04, 1.17, 1.06, 1.00, 1.07]
 K = 1.4  # calendar days per working day (typical), used to express typical lags in calendar days
@@ -161,6 +195,21 @@ class Cal:
                 return (out + timedelta(seconds=30)).replace(second=0, microsecond=0)
             rem -= avail
             dt = self.snap(datetime.combine(dt.date() + timedelta(1), time(0, 0)))
+
+    def wdelta(self, a: datetime, b: datetime) -> float:
+        """Working days from a to b (signed), counting only operating hours. Adds up exactly: wdelta(a,c) = wdelta(a,b) + wdelta(b,c)."""
+        if b < a:
+            return -self.wdelta(b, a)
+        hrs, d = 0.0, a.date()
+        while d <= b.date():
+            w = self.window(d)
+            if w:
+                lo = max(a, datetime.combine(d, time(int(w[0]), 0)))
+                hi = min(b, datetime.combine(d, time(int(w[1]), 0)))
+                if hi > lo:
+                    hrs += (hi - lo).total_seconds() / 3600
+            d += timedelta(1)
+        return hrs / 9.0
 
     def inside(self, dt: datetime) -> bool:
         w = self.window(dt.date())
@@ -331,7 +380,7 @@ def build_property(idx: int, row: dict, rng, fake: Faker, hist_start: date, hist
     P.techs = techs
     # vendors: 3 or 4 per property; Buckley uses its five named vendors
     if name == "Buckley":
-        vcodes = ["V01", "V02", "V03", "V04", "V05"]
+        vcodes = ["V01", "V02", "V03", "V04", "V05", "V06"]
     elif name == "Cottonwood":
         vcodes = ["V01", "V02", "V03", "V05"]
     else:
@@ -342,7 +391,7 @@ def build_property(idx: int, row: dict, rng, fake: Faker, hist_start: date, hist
     P.vcodes = vcodes
     P.vmod = {v: float(1 + rng.normal(0, .03)) for v in vcodes}
     P.vendor_prof = {v[0]: v for v in VENDORS}
-    P.floor_v = [v for v in vcodes if v in ("V02", "V06")]
+    P.floor_v = sorted([v for v in vcodes if v in ("V02", "V06")], key=lambda v: (v != "V02", v))
     P.clean_v = [v for v in vcodes if v in ("V01", "V05", "V08")]
     P.paint_v = [v for v in vcodes if v in ("V03", "V07")]
     P.rep_v = [v for v in vcodes if v in ("V04", "V07")]
@@ -455,8 +504,12 @@ def pick_resource(P, step: str, rng) -> SimpleNamespace:
     vend = lambda lst: vendor_staff(P, lst[int(rng.integers(len(lst)))])
     if step == "Inspection":
         return P.techs[int(rng.choice(len(P.techs), p=P.insp_w))]
-    if step == "Flooring":
-        return vend(P.floor_v) if (P.floor_v and r < .8) else tech()
+    if step == "Flooring":  # C5: Summit Floors (first flooring vendor) about 40%, another flooring vendor and technicians the rest
+        if P.floor_v and r < .40:
+            return vendor_staff(P, P.floor_v[0])
+        if len(P.floor_v) > 1 and r < .70:
+            return vendor_staff(P, P.floor_v[1])
+        return tech()
     if step == "Cleaning":
         if len(P.clean_v) >= 2:
             return vendor_staff(P, P.clean_v[0] if r < .5 else P.clean_v[1])
@@ -483,22 +536,16 @@ def vendor_staff(P, code: str) -> SimpleNamespace:
 
 
 def preds_of(step: str, pres: dict) -> list[str]:
-    if step == "Inspection":
-        return []
-    if step in ("Repairs", "Paint"):
-        return ["Inspection"]
-    par = [s for s in ("Repairs", "Paint") if pres[s]]
-    if step == "Flooring":
-        return par or ["Inspection"]
-    if step == "Cleaning":
-        return ["Flooring"] if pres["Flooring"] else (par or ["Inspection"])
-    return ["Cleaning"]
+    """D22: each step waits for the previous step present in the turn. No overlap."""
+    order = [x for x in STEPS if pres[x]]
+    i = order.index(step)
+    return [] if i == 0 else [order[i - 1]]
 
 
-def sim_turn(P, spec, calib, rng, vstress: dict, extra_wd: float = 0.0) -> SimpleNamespace:
+def sim_turn(P, spec, calib, rng, vstress: dict, extra_wd: float = 0.0, comps: bool = True) -> SimpleNamespace:
     cal, c = P.cal, P.c
     mo = datetime.combine(spec.move_out, time(8, 0))
-    D = lambda x: (x - mo).total_seconds() / 86400
+    D = lambda x: cal.wdelta(mo, x)  # working days since move-out (D18): lags, gaps and the plan are all on this axis
     bed = spec.bed
     problem = spec.neigh == P.problem
     pres = {"Inspection": True, "Cleaning": True, "Final QA": True, "Repairs": rng.random() < .70, "Paint": rng.random() < .85,
@@ -511,17 +558,15 @@ def sim_turn(P, spec, calib, rng, vstress: dict, extra_wd: float = 0.0) -> Simpl
     cm = cycle_mult(P, spec.move_out)
     turn_mult = lognorm(rng, .33)
     preds = {s: preds_of(s, pres) for s in steps}
-    # generator plan: the typical chain, in calendar days from move-out (hidden, used for ground truth only)
+    # generator plan: the typical chain, in working days from move-out (hidden, used for ground truth only)
     plan = {}
     for s in steps:
         if s == "Inspection":
             a_wd, s_wd = lag_typ_wd * .4, lag_typ_wd * .6
         else:
             a_wd, s_wd = .10, .15
-            if s == "Paint" and pres["Repairs"]:
-                s_wd += .5 * dtyp["Repairs"] + .25
         pr = max([plan[p]["pf"] for p in preds[s]], default=0.0)
-        a, sd, d = a_wd * K, s_wd * K, dtyp[s] * K
+        a, sd, d = a_wd, s_wd, dtyp[s]
         plan[s] = dict(a=a, s=sd, d=d, pr=pr, pf=pr + a + sd + d, a_wd=a_wd, s_wd=s_wd)
     res: dict = {}
     first_trade = next((s for s in steps if s != "Inspection"), None)
@@ -554,16 +599,24 @@ def sim_turn(P, spec, calib, rng, vstress: dict, extra_wd: float = 0.0) -> Simpl
                 a0, pre = assigned, True
         # --- scheduling
         base = max(assigned, R)
-        ss_wd = pl["s_wd"] if s != "Paint" else (.15 if not pres["Repairs"] else .15)
-        ss_wd = ss_wd * lognorm(rng, .6) * lagf * (1.3 if st.kind == "external" else 1.0)
+        ss_wd = pl["s_wd"] * lognorm(rng, .6) * lagf * (1.3 if st.kind == "external" else 1.0)
         if rng.random() < .04:
             ss_wd += rng.uniform(.5, 2)
         sched = cal.add_work(base, ss_wd)
-        if s == "Paint" and pres["Repairs"]:
-            sched = max(sched, cal.add_work(res["Repairs"]["start"], .5 * dtyp["Repairs"]))
         sched_end = cal.add_work(sched, dtyp[s])
+        # --- waits. Material: a multi-day gap inside the appointment (time sheet trace), counted as overrun (C6).
+        # Access: the work cannot start until the resident gives access, so it is a start delay (C6); the trace is a line item note.
+        wait, wkind = 0.0, None
+        n_li = int(rng.integers(1, 5)) if s == "Repairs" else 1
+        r2 = rng.random()
+        acc_wait = 0.0
+        if s not in ("Inspection", "Final QA") and n_li == 1:
+            if r2 < (.025 if s == "Flooring" else .008):
+                wait, wkind = rng.uniform(2, 5), "wait_material"
+            elif r2 < (.037 if s == "Flooring" else .020):
+                acc_wait, wkind = rng.uniform(1, 4) / K, "wait_access"
         # --- start
-        delay = 0.0
+        delay = acc_wait
         p_late = min(.9, (1 - st.rel) * stress * 1.2)
         if rng.random() < p_late:
             delay += .4 * math.exp(rng.normal(0, .8))
@@ -576,7 +629,7 @@ def sim_turn(P, spec, calib, rng, vstress: dict, extra_wd: float = 0.0) -> Simpl
             if rng.random() < P.spike_p:
                 delay += rng.uniform(4, 7) / K
         start = cal.add_work(sched, delay)
-        if s == "Inspection" and D(start) > P.lag_cap:
+        if s == "Inspection" and (start - mo).total_seconds() / 86400 > P.lag_cap:
             start = max(sched, cal.snap(mo + timedelta(days=P.lag_cap)))
         # --- duration
         sig = .22 + .35 * (1 - st.rel)
@@ -594,42 +647,46 @@ def sim_turn(P, spec, calib, rng, vstress: dict, extra_wd: float = 0.0) -> Simpl
             ov.add("overrun")
         if s == first_trade:
             dur += extra_wd
-        wait, wkind = 0.0, None
-        if s not in ("Inspection", "Final QA"):
-            r2 = rng.random()
-            if r2 < (.025 if s == "Flooring" else .008):
-                wait, wkind = rng.uniform(2, 5), "wait_material"
-            elif r2 < (.037 if s == "Flooring" else .020):
-                wait, wkind = rng.uniform(1, 4), "wait_access"
-        n_li = int(rng.integers(1, 5)) if s == "Repairs" else 1
-        if n_li > 1:
-            wait, wkind = 0.0, None
         work_end = cal.add_work(start, dur)
         end1 = cal.snap(work_end + timedelta(days=wait)) if wait else work_end
         att = [dict(ss=sched, se=sched_end, st=start, en=end1, we=work_end, status="Completed", wait=wait, wkind=wkind)]
         fail = (s == "Final QA" and rng.random() < c["qa_fail"]) or (s not in ("Inspection", "Final QA") and n_li == 1 and rng.random() < .03)
         end = end1
+        punch = None
         if fail:
             att[0]["status"] = "Cannot Complete"
-            r_ss = cal.snap(end1 + timedelta(days=float(rng.uniform(1, 3))))
+            gap_wd = float(rng.uniform(1, 3))  # retry 1 to 3 working days later (D21)
+            r_ss = cal.add_work(end1, gap_wd)
+            r_asg = cal.add_work(end1, gap_wd * float(rng.uniform(.1, .6)))  # booked part-way; later than the data date means no retry yet
             r_end = cal.add_work(r_ss, dtyp[s] * float(rng.uniform(.3, .6)))
-            att.append(dict(ss=r_ss, se=r_end, st=r_ss, en=r_end, we=r_end, status="Completed", wait=0.0, wkind=None, assigned=end1))
+            att.append(dict(ss=r_ss, se=r_end, st=r_ss, en=r_end, we=r_end, status="Completed", wait=0.0, wkind=None, assigned=r_asg))
             end = r_end
-            qa_failed = qa_failed or s == "Final QA"
-        # --- ground truth components (calendar days, measured from this step's ready time, decision D6)
+            if s == "Final QA":
+                qa_failed = True
+                ps = cal.add_work(end1, .1)
+                punch = dict(st=P.techs[int(rng.integers(len(P.techs)))], assigned=cal.snap(end1), start=ps,
+                             end=cal.add_work(ps, float(rng.uniform(.2, .5))))
+        if not comps:
+            res[s] = dict(R=R, st=st, assigned=assigned, start=start, end=end)
+            continue
+        # --- ground truth components (working days, measured from this step's ready time, decisions D6 and D18)
         rd = D(R)
         al = max(0.0, D(assigned) - rd)
         base_d = max(D(assigned), rd)
         comp = {"carried_over": rd - pl["pr"], "assignment_delay": al - pl["a"],
                 "scheduling_delay": (D(sched) - base_d) - pl["s"], "start_delay": D(start) - D(sched),
                 "overrun": (D(att[0]["we"]) - D(start)) - pl["d"], "rework": D(end) - D(end1) if fail else 0.0}
-        if wkind:
+        if wkind == "wait_material":
             comp[wkind] = D(end1) - D(att[0]["we"])
         res[s] = dict(R=R, st=st, assigned=assigned, a0=a0, rejected=rejected, pre=pre, start=start, end=end, att=att, n_li=n_li,
-                      comp=comp, ov=ov, gap=D(end) - pl["pf"])
+                      comp=comp, ov=ov, punch=punch, gap=D(end) - pl["pf"])
     qa_end = res["Final QA"]["end"]
+    if comps:
+        for s_ in steps:
+            plan[s_]["pf_dt"] = cal.add_work(mo, plan[s_]["pf"])  # the plan as an instant, for "behind plan" and ML features
     return SimpleNamespace(spec=spec, mo=mo, steps=steps, pres=pres, preds=preds, plan=plan, res=res, qa_end=qa_end,
-                           qa_failed=qa_failed, days=D(qa_end), planned_ready=plan["Final QA"]["pf"])
+                           qa_failed=qa_failed, days=(qa_end - mo).total_seconds() / 86400, wdays=D(qa_end) if comps else None,
+                           planned_ready=plan["Final QA"]["pf"])
 
 
 def calibrate(P, specs, seed: int, vstress: dict) -> SimpleNamespace:
@@ -638,7 +695,7 @@ def calibrate(P, specs, seed: int, vstress: dict) -> SimpleNamespace:
     for it in range(7):
         ds, ls = [], []
         for sp in reg:
-            t = sim_turn(P, sp, calib, np.random.default_rng([seed, P.idx, sp.serial, 0]), vstress)
+            t = sim_turn(P, sp, calib, np.random.default_rng([seed, P.idx, sp.serial, 0]), vstress, comps=False)
             if t.qa_end <= AS_OF:
                 ds.append(t.days)
                 ls.append((t.res["Inspection"]["start"] - t.mo).total_seconds() / 86400)
@@ -663,7 +720,7 @@ def simulate_property(P, specs, seed: int, vstress: dict) -> list[SimpleNamespac
             rng = np.random.default_rng([seed, P.idx, sp.serial, k])
             extra = (float(rng.uniform(2, 6)) * (1 + k // 10)) if sp.forced else 0.0
             t = sim_turn(P, sp, calib, rng, vstress, extra_wd=extra)
-            behind = any(t.mo + timedelta(days=t.plan[s]["pf"]) < AS_OF < t.res[s]["end"] for s in t.steps)
+            behind = any(t.plan[s]["pf_dt"] < AS_OF < t.res[s]["end"] for s in t.steps)
             if t.qa_end > AS_OF and (behind or not sp.forced):
                 break
         sims.append(t)
@@ -685,7 +742,7 @@ def simulate_property(P, specs, seed: int, vstress: dict) -> list[SimpleNamespac
         gap = min(75.0, gap_mean * math.exp(rng.normal(-.5 * sig * sig, sig)))
         t.move_in = (t.qa_end + timedelta(days=gap)).date()
         t.vacant = (t.move_in - t.spec.move_out).days
-        slip = max(0.0, t.days - t.planned_ready)
+        slip = max(0.0, t.wdays - t.planned_ready)
         t.wo_f = 1 + .5 * t.qa_failed + .03 * min(slip, 15)
         f_all.append(t.wo_f)
     mf = float(np.mean(f_all))
@@ -738,7 +795,7 @@ def build_tables(P_list, sims_by_prop, seed: int) -> dict[str, pd.DataFrame]:
                                         status="in_flight" if inflight else "completed"))
             win = (t.move_in + timedelta(days=30)) <= AS_OF_DATE
             T["ground_truth_turn"].append(dict(
-                turn_id=t.turn_id, target_ready_date=DS(t.target_ready), generator_planned_ready=DS((t.mo + timedelta(days=t.planned_ready)).date()),
+                turn_id=t.turn_id, target_ready_date=DS(t.target_ready), generator_planned_ready=DS(t.plan["Final QA"]["pf_dt"].date()),
                 move_in_ready_actual=DS(t.qa_end.date()) if not inflight else None, qa_failed=bool(t.qa_failed),
                 wo_30d_count=t.wo30 if (win and not inflight) else None, vacant_days=t.vacant if (not inflight and t.move_in <= AS_OF_DATE) else None,
                 late_vs_target=bool(t.late) if not inflight else None))
@@ -796,10 +853,8 @@ def build_tables(P_list, sims_by_prop, seed: int) -> dict[str, pd.DataFrame]:
                     final_state = None
                     for ai, (ss, se, st_, en_, status, asg) in enumerate(wins):
                         assigned = asg if asg is not None else (r["a0"] if kind == "reassigned" else r["assigned"])
-                        if kind in ("main",) and r["rejected"] is not None and ai == 0 and not reassign_li:
-                            pass
-                        if ai > 0 and (wins[0][3] is None or wins[0][3] > AS_OF):
-                            continue  # retry attempt not created yet
+                        if ai > 0 and (wins[0][3] is None or wins[0][3] > AS_OF or assigned > AS_OF):
+                            continue  # no retry booked yet at the data date (D21)
                         if assigned > AS_OF:
                             state = "Needs Scheduling"
                         elif kind in ("reassigned", "canceled"):
@@ -812,6 +867,10 @@ def build_tables(P_list, sims_by_prop, seed: int) -> dict[str, pd.DataFrame]:
                             state = status
                         n.sa += 1
                         sa_id = f"SAI-{n.sa:07d}"
+                        closed_at = closed_reason = None
+                        if state == "Canceled":
+                            closed_at = min(r["assigned"] if kind == "reassigned" else P.cal.add_work(r["assigned"], .5), AS_OF)
+                            closed_reason = ("Work reassigned to another resource" if kind == "reassigned" else "Scope no longer needed")
                         a_start = st_ if state in ("In Progress", "Completed", "Cannot Complete") else None
                         a_end = en_ if state in ("Completed", "Cannot Complete") else None
                         miss = old and state == "Completed" and s != "Final QA" and rng.random() < .03
@@ -831,16 +890,15 @@ def build_tables(P_list, sims_by_prop, seed: int) -> dict[str, pd.DataFrame]:
                             work_type=li_wt if s == "Repairs" else STEP_WORK_TYPE[s], duration=dur_min, move_out_date=DS(mo_s),
                             date_of_work=DS((st_ if a_start else ss).date()) if has_sched else None, property_code=P.code,
                             unit_code=sp.unit_code, unit_hmy=sp.hmy, created_at=ISO(P, min(assigned, AS_OF)) if assigned <= AS_OF else ISO(P, datetime.combine(created_date, time(8, 0))),
-                            updated_at=ISO(P, min(en_ if en_ else assigned, AS_OF))))
-                        if kind != "reassigned" or True:
-                            pass
+                            updated_at=ISO(P, closed_at if closed_at else min(en_ if en_ else assigned, AS_OF)), closed_reason=closed_reason))
                         st_obj = r["st"]
                         # rejected / expired offer row (soft deleted); the live row follows
                         if r["rejected"] is not None and ai == 0 and kind in ("main", "reassigned") and r["a0"] <= AS_OF and (kind == "reassigned" or not reassign_li):
                             T["com_schedules"].append(dict(
                                 service_appointment_id=sa_id, resource_id=st_obj.rid, resource_type=st_obj.kind,
                                 offer_status=r["rejected"], scheduled_at=ISO(P, r["a0"]), created_at=ISO(P, r["a0"]),
-                                updated_at=ISO(P, min(cal_next(P, r["a0"]), AS_OF)), is_deleted=True))
+                                updated_at=ISO(P, min(cal_next(P, r["a0"]), AS_OF)), is_deleted=True,
+                                closed_reason="Vendor declined the offer" if r["rejected"] == "Rejected" else "Offer expired with no vendor response"))
                         if kind == "reassigned":
                             continue
                         if has_sched:
@@ -854,8 +912,8 @@ def build_tables(P_list, sims_by_prop, seed: int) -> dict[str, pd.DataFrame]:
                             T["com_schedules"].append(dict(
                                 service_appointment_id=sa_id, resource_id=st_obj.rid, resource_type=st_obj.kind, offer_status=offer,
                                 scheduled_at=ISO(P, assigned), created_at=ISO(P, assigned),
-                                updated_at=ISO(P, min(en_ if state in ("Completed", "Cannot Complete") else assigned, AS_OF)),
-                                is_deleted=state == "Canceled"))
+                                updated_at=ISO(P, closed_at if closed_at else min(en_ if state in ("Completed", "Cannot Complete") else assigned, AS_OF)),
+                                is_deleted=state == "Canceled", closed_reason=closed_reason))
                         if a_start is not None:
                             for e in make_entries(P, rng, st_, en_ if state in ("Completed", "Cannot Complete") else None,
                                                   wins[0] if False else None, r, ai):
@@ -872,25 +930,63 @@ def build_tables(P_list, sims_by_prop, seed: int) -> dict[str, pd.DataFrame]:
                                      "Completed": "Work_Completed", "Cannot Complete": "In_Progress", "Canceled": "Canceled"}[final_state or "Needs Scheduling"]
                     T["work_order_line_item"].append(dict(
                         workorder_line_item_identifier=li_id, line_item_number=f"LI-{n.li:07d}", status=li_status, work_type=li_wt,
-                        follow_up_work_required=bool(followup and kind == "main"), technician_notes=None,
+                        follow_up_work_required=bool(followup and kind == "main"),
+                        technician_notes={"reassigned": "Work reassigned to another resource", "canceled": "Scope no longer needed"}.get(kind)
+                        or ("Waited for resident access" if (kind == "main" and att[0]["wkind"] == "wait_access") else None),
                         description=f"{li_wt} ({s})", workorder_identifier=wo_id,
                         created_at=ISO(P, datetime.combine(created_date, time(8, 0))), updated_at=ISO(P, min(r["end"], now_ts))))
-                # QA failure punch list: a follow-up line item with no appointment of its own
-                if s == "Final QA" and t.qa_failed and att[0]["en"] <= AS_OF:
-                    n.li += 1
+                # D21: work created after a failed Final QA started is Final QA rework, whatever its work_type
+                pu = r.get("punch")
+                if s == "Final QA" and pu and att[0]["en"] <= AS_OF:
+                    n.wo += 1; n.li += 1; n.sa += 1
+                    pw_id, pw_num, pl_id, ps_id = f"WOI-{n.wo:07d}", f"WO-{n.wo:07d}", f"WLI-{n.li:07d}", f"SAI-{n.sa:07d}"
+                    p_state = "Scheduled" if pu["start"] > AS_OF else "In Progress" if pu["end"] > AS_OF else "Completed"
+                    fail_at = att[0]["en"]
+                    T["work_order"].append(dict(
+                        workorder_identifier=pw_id, workorder_number=pw_num, record_type="Technician Work",
+                        problem_description="Failed final walk: punch list items", description=f"{FOLLOWUP_WORK_TYPE} for unit {sp.unit_code}",
+                        status={"Scheduled": "Scheduled", "In Progress": "In_Progress", "Completed": "Work_Completed"}[p_state],
+                        technician_notes=None, work_steps_ready=True, created_date=DS(fail_at.date()), work_type=FOLLOWUP_WORK_TYPE,
+                        unit_hmy=sp.hmy, created_at=ISO(P, fail_at), updated_at=ISO(P, min(pu["end"], now_ts))))
                     T["work_order_line_item"].append(dict(
-                        workorder_line_item_identifier=f"WLI-{n.li:07d}", line_item_number=f"LI-{n.li:07d}",
-                        status="Work_Completed" if complete else "In_Progress", work_type="QA Punch List", follow_up_work_required=True,
-                        technician_notes="Failed final walk, punch list items", description="QA punch list", workorder_identifier=wo_id,
-                        created_at=ISO(P, att[0]["en"]), updated_at=ISO(P, min(r["end"], now_ts))))
+                        workorder_line_item_identifier=pl_id, line_item_number=f"LI-{n.li:07d}",
+                        status={"Scheduled": "Scheduled", "In Progress": "In_Progress", "Completed": "Work_Completed"}[p_state],
+                        work_type=FOLLOWUP_WORK_TYPE, follow_up_work_required=False, technician_notes=None,
+                        description="Punch list after failed final walk", workorder_identifier=pw_id,
+                        created_at=ISO(P, fail_at), updated_at=ISO(P, min(pu["end"], now_ts))))
+                    p_end = pu["end"] if p_state == "Completed" else None
+                    T["service_appointments"].append(dict(
+                        service_appointment_id=ps_id, appointment_number=f"SA-{n.sa:07d}", scheduled_start=ISO(P, pu["start"]),
+                        scheduled_end=ISO(P, pu["end"]), actual_start=ISO(P, pu["start"]) if p_state != "Scheduled" else None,
+                        actual_end=ISO(P, p_end), status=p_state, due_date=DS(pu["end"].date()), workorder_identifier=pw_id,
+                        workorder_number=pw_num, workorder_line_item_identifier=pl_id, workorder_record_type="Technician Work",
+                        work_type=FOLLOWUP_WORK_TYPE, duration=int(round((pu["end"] - pu["start"]).total_seconds() / 60)),
+                        move_out_date=DS(mo_s), date_of_work=DS(pu["start"].date()), property_code=P.code, unit_code=sp.unit_code,
+                        unit_hmy=sp.hmy, created_at=ISO(P, pu["assigned"]), updated_at=ISO(P, min(pu["end"], now_ts))))
+                    T["com_schedules"].append(dict(
+                        service_appointment_id=ps_id, resource_id=pu["st"].rid, resource_type="internal",
+                        offer_status="Completed" if p_state == "Completed" else "Accepted", scheduled_at=ISO(P, pu["assigned"]),
+                        created_at=ISO(P, pu["assigned"]), updated_at=ISO(P, min(pu["end"], now_ts)), is_deleted=False))
+                    if p_state != "Scheduled":
+                        for e in make_entries(P, rng, pu["start"], p_end, None, {"att": [{"wkind": None}]}, 0):
+                            n.ts += 1
+                            T["time_sheet_entry"].append(dict(
+                                id=uid("ts", n.ts), start_time=ISO(P, e[0]), end_time=ISO(P, e[1]), description=e[2],
+                                is_clock_in_bypassed=e[3], is_clock_out_bypassed=e[4], is_auto_clocked_out=e[5],
+                                service_appointment_id=ps_id, created_at=ISO(P, e[0]), updated_at=ISO(P, e[1] or e[0])))
                 # ground truth rows (finished steps only)
                 if complete:
-                    ovs = r["ov"]
-                    core = ["carried_over", "assignment_delay", "scheduling_delay", "start_delay", "overrun"]
-                    for comp, days in r["comp"].items():
-                        if comp in core or abs(days) > 1e-9:
-                            T["ground_truth"].append(dict(turn_id=t.turn_id, unit_hmy=sp.hmy, step_name=s, component=comp,
-                                                          days=round(days, 6), synthetic_overlay=comp in ovs))
+                    # C6: record planted delays as the engine's four components only. Scheduling and start delays and access waits
+                    # count as late_start; rework and material waits count as overrun. Non-working days are not planted (D18).
+                    cp, ovs = r["comp"], r["ov"]
+                    four = {"carried_over": cp["carried_over"], "late_assignment": cp["assignment_delay"],
+                            "late_start": cp["scheduling_delay"] + cp["start_delay"] + cp.get("wait_access", 0.0),
+                            "overrun": cp["overrun"] + cp["rework"] + cp.get("wait_material", 0.0)}
+                    flag = {"carried_over": False, "late_assignment": "assignment_delay" in ovs, "late_start": "start_delay" in ovs,
+                            "overrun": "overrun" in ovs}
+                    for comp, days in four.items():
+                        T["ground_truth"].append(dict(turn_id=t.turn_id, unit_hmy=sp.hmy, step_name=s, component=comp,
+                                                      days=round(days, 6), synthetic_overlay=flag[comp]))
             # post move-in work orders (quality escapes, C30). No appointments, so they never join a turn.
             if not inflight and t.move_in <= AS_OF_DATE:
                 for _ in range(t.wo30):
@@ -934,7 +1030,11 @@ def build_tables(P_list, sims_by_prop, seed: int) -> dict[str, pd.DataFrame]:
     T["manager_property"] = [r for r in T["manager_property"] if r["property_code"] != "*"] + [
         dict(id=uid("mgr", "M00", P.code), manager_id="M00", manager_name=mgr_names[0], manager_email="regional.lead@turnco.example",
              property_code=P.code, is_active=True) for P in P_list]
-    return {k: pd.DataFrame(v) for k, v in T.items()}
+    out = {k: pd.DataFrame(v) for k, v in T.items()}
+    for tb in ("service_appointments", "com_schedules"):
+        if "closed_reason" not in out[tb]:
+            out[tb]["closed_reason"] = None
+    return out
 
 
 def cal_next(P, dt: datetime) -> datetime:
@@ -964,10 +1064,7 @@ def make_entries(P, rng, s: datetime, e: datetime | None, _unused, r, ai):
         w = cal.window(d)
         return datetime.combine(d, time(int(w[0]), 0))
 
-    if att["wkind"] == "wait_access" and sd != ed:
-        out.append((s, min(s + timedelta(minutes=int(rng.integers(20, 40))), close(sd)), "No access to unit, left site", False, False, False))
-        out.append((opent(ed), e, "Work in progress", False, False, False))
-    elif att["wkind"] == "wait_material" and sd != ed:
+    if att["wkind"] == "wait_material" and sd != ed:
         out.append((s, close(sd), "Started, waiting on materials", False, False, False))
         out.append((opent(ed), e, "Work in progress", False, False, False))
     elif sd == ed:
@@ -1012,7 +1109,7 @@ def build_ml(P_list, sims_by_prop) -> pd.DataFrame:
             for s in t.steps:
                 r = t.res[s]
                 if r["att"][0]["st"] >= r["assigned"]:
-                    hist.setdefault(r["st"].rid, []).append((r["end"], (r["start"] - r["assigned"]).total_seconds() / 86400))
+                    hist.setdefault(r["st"].rid, []).append((r["end"], P.cal.wdelta(r["assigned"], r["start"])))
     for k in hist:
         hist[k].sort()
     cum = {k: (np.array([x[0] for x in v], dtype="datetime64[s]"), np.cumsum([x[1] for x in v])) for k, v in hist.items()}
@@ -1034,15 +1131,16 @@ def build_ml(P_list, sims_by_prop) -> pd.DataFrame:
                 done = [s for s in t.steps if t.res[s]["end"] <= snap]
                 used += [t.res[s]["end"] for s in done]
                 cur = next((s for s in t.steps if t.res[s]["end"] > snap), "Final QA")
-                gaps = {s: (t.res[s]["end"] - (t.mo + timedelta(days=t.plan[s]["pf"]))).total_seconds() / 86400 for s in done}
+                cal = P.cal
+                gaps = {s: cal.wdelta(t.plan[s]["pf_dt"], t.res[s]["end"]) for s in done}
                 last_done = max(done, key=lambda s: t.res[s]["end"]) if done else None
                 last_gap = gaps[last_done] if last_done else 0.0
-                overdue = [(snap - (t.mo + timedelta(days=t.plan[s]["pf"]))).total_seconds() / 86400 for s in t.steps
+                overdue = [cal.wdelta(t.plan[s]["pf_dt"], snap) for s in t.steps
                            if t.res[s]["end"] > snap and t.res[s]["start"] <= snap]
                 cum_slip = max([0.0, last_gap] + overdue)
                 asg = [s for s in t.steps if t.res[s]["assigned"] <= snap]
                 used += [t.res[s]["assigned"] for s in asg]
-                al = sum(max(0.0, (t.res[s]["assigned"] - t.res[s]["R"]).total_seconds() / 86400) for s in asg if t.res[s]["R"] <= snap)
+                al = sum(max(0.0, cal.wdelta(t.res[s]["R"], t.res[s]["assigned"])) for s in asg if t.res[s]["R"] <= snap)
                 cr = t.res[cur]
                 known = cr["assigned"] <= snap
                 tr, ext = 1.0, 0
@@ -1053,11 +1151,11 @@ def build_ml(P_list, sims_by_prop) -> pd.DataFrame:
                     if i >= 3:
                         tr = float(cs[i - 1] / i)
                         used.append(arr[i - 1].astype(datetime))
-                dr_num = sum((t.res[x]["end"] - t.res[x]["start"]).total_seconds() / 86400 for x in done)
+                dr_num = sum(cal.wdelta(t.res[x]["start"], t.res[x]["end"]) for x in done)
                 dr_den = sum(t.plan[x]["d"] for x in done)
                 dratio = dr_num / dr_den if dr_den > 0 else 1.0
                 used += [t.res[x]["start"] for x in done]
-                elapsed = max(0.0, (snap - cr["start"]).total_seconds() / 86400) if cr["start"] <= snap else 0.0
+                elapsed = max(0.0, cal.wdelta(cr["start"], snap)) if cr["start"] <= snap else 0.0
                 if cr["start"] <= snap:
                     used.append(cr["start"])
                 open_f = sum(1 for s in t.steps if len(t.res[s]["att"]) > 1 and t.res[s]["att"][0]["en"] <= snap < t.res[s]["end"])
@@ -1076,7 +1174,7 @@ def build_ml(P_list, sims_by_prop) -> pd.DataFrame:
                     neighborhood=t.spec.neigh, bedrooms=t.spec.bed, bathrooms=t.spec.baths, area=t.spec.area,
                     month=snap.month, day_of_week=snap.weekday(), days_since_move_out=sd, steps_done=len(done),
                     steps_remaining=len(t.steps) - len(done), current_step=cur, cumulative_slip_so_far=round(cum_slip, 3),
-                    planned_days_remaining=round(max(0.0, t.plan["Final QA"]["pf"] - sd), 3), last_step_gap_days=round(last_gap, 3), done_duration_ratio=round(dratio, 3),
+                    planned_days_remaining=round(max(0.0, cal.wdelta(snap, t.plan["Final QA"]["pf_dt"])), 3), last_step_gap_days=round(last_gap, 3), done_duration_ratio=round(dratio, 3),
                     current_step_elapsed_days=round(elapsed, 3), assignment_lag_so_far=round(al, 3),
                     assigned_resource_trailing_avg_lag=round(tr, 3), resource_known=int(known), vendor_vs_internal=ext,
                     open_followups=open_f, holiday_in_window=int(hw), active_turns_in_property=a_prop,
@@ -1084,6 +1182,7 @@ def build_ml(P_list, sims_by_prop) -> pd.DataFrame:
                     property_trailing_avg_completed_days=round(trail, 3),
                     days_to_ready=round((t.qa_end - snap).total_seconds() / 86400, 3),
                     final_slip_days=round((t.qa_end.date() - t.target_ready).days, 3), will_miss_target=bool(t.late),
+                    label_observed=bool(t.qa_end <= AS_OF),
                     _max_info=max(used)))
     return pd.DataFrame(rows)
 
@@ -1121,12 +1220,12 @@ SCHEMA = {
                               ("actual_start", TS), ("actual_end", TS), ("status", TX), ("due_date", TX), ("workorder_identifier", TX),
                               ("workorder_number", TX), ("workorder_line_item_identifier", TX), ("workorder_record_type", TX),
                               ("work_type", TX), ("duration", IN), ("move_out_date", DT), ("date_of_work", DT), ("property_code", TX),
-                              ("unit_code", TX), ("unit_hmy", BI), ("created_at", TS), ("updated_at", TS)], ["service_appointment_id"],
+                              ("unit_code", TX), ("unit_hmy", BI), ("created_at", TS), ("updated_at", TS), ("closed_reason", TX)], ["service_appointment_id"],
                              [("workorder_identifier", "work_order", "workorder_identifier"),
                               ("workorder_line_item_identifier", "work_order_line_item", "workorder_line_item_identifier"),
                               ("property_code", "property", "property_code"), ("unit_hmy", "unit", "unit_hmy")]),
     "com_schedules": ([("service_appointment_id", TX), ("resource_id", "uuid"), ("resource_type", TX), ("offer_status", TX),
-                       ("scheduled_at", TS), ("created_at", TS), ("updated_at", TS), ("is_deleted", BO)], [],
+                       ("scheduled_at", TS), ("created_at", TS), ("updated_at", TS), ("is_deleted", BO), ("closed_reason", TX)], [],
                       [("service_appointment_id", "service_appointments", "service_appointment_id"),
                        ("resource_id", "resource", "resource_id")]),
     "time_sheet_entry": ([("id", "uuid"), ("start_time", TS), ("end_time", TS), ("description", TX), ("is_clock_in_bypassed", BO),
@@ -1147,7 +1246,7 @@ ML_COLS = [("turn_id", TX), ("snapshot_day", IN), ("snapshot_at", DT), ("propert
            ("assignment_lag_so_far", NU), ("assigned_resource_trailing_avg_lag", NU), ("resource_known", IN), ("vendor_vs_internal", IN),
            ("open_followups", IN), ("holiday_in_window", IN), ("active_turns_in_property", IN), ("active_turns_in_neighborhood", IN),
            ("month_cycle_index", NU), ("property_trailing_avg_completed_days", NU), ("days_to_ready", NU), ("final_slip_days", NU),
-           ("will_miss_target", BO)]
+           ("will_miss_target", BO), ("label_observed", BO)]
 SCHEMA["ml_features"] = (ML_COLS, ["turn_id", "snapshot_day"], [("turn_id", "turn_index", "turn_id")])
 HIDDEN = {"ground_truth", "ground_truth_turn"}
 INDEXES = {"unit": ["property_code", "neighbourhood_id"], "work_order": ["unit_hmy", "created_date"],
@@ -1212,7 +1311,7 @@ class Report:
 
     def add(self, kind, check, prop, expected, observed, tol, ok):
         self.rows.append(dict(kind=kind, check=check, property_code=prop, expected=expected, observed=observed, tolerance=tol,
-                              status="PASS" if ok else ("FAIL" if kind == "hard" else "WARN")))
+                              status="INFO" if kind == "info" else "PASS" if ok else ("FAIL" if kind == "hard" else "WARN")))
 
     @property
     def hard_fail(self):
@@ -1243,8 +1342,8 @@ def validate(P_list, sims_by_prop, T, ml, vstress_unused, out: Path, run_model: 
     rep.add("hard", "ids globally unique", "all", 0, int(ids.duplicated().sum()), 0, ids.duplicated().sum() == 0)
 
     sa, com, wo, ts = T["service_appointments"], T["com_schedules"], T["work_order"], T["time_sheet_entry"]
-    live = com[~com.is_deleted].drop_duplicates("service_appointment_id")
-    sa = sa.merge(live[["service_appointment_id", "created_at"]].rename(columns={"created_at": "asg"}), on="service_appointment_id", how="left")
+    live = com[~com.is_deleted].drop_duplicates("service_appointment_id")  # assignment is scheduled_at (C7)
+    sa = sa.merge(live[["service_appointment_id", "scheduled_at"]].rename(columns={"scheduled_at": "asg"}), on="service_appointment_id", how="left")
     sa = sa.merge(wo[["workorder_identifier", "created_date"]], on="workorder_identifier", how="left")
     for c_ in ["scheduled_start", "scheduled_end", "actual_start", "actual_end", "asg"]:
         sa[c_ + "_l"] = pd.to_datetime(sa[c_].str[:19])
@@ -1273,16 +1372,17 @@ def validate(P_list, sims_by_prop, T, ml, vstress_unused, out: Path, run_model: 
     rep.add("hard", "timestamps inside operating hours and not on holidays", "all", 0, bad, 0, bad == 0)
     # turn structure, predecessors, ground truth recomputed from source tables
     work = sa[(sa.status != "Canceled")].copy()
-    work["step"] = work.work_type.map(lambda w: WORK_TYPE_STEP.get(w, "Repairs"))
+    # D8 mapping from the engine's own file; D21: follow-up work after a failed Final QA is Final QA rework
+    work["step"] = [("Final QA" if wt == FOLLOWUP_WORK_TYPE else map_step(rt, wt)) for rt, wt in zip(work.workorder_record_type, work.work_type)]
     gt = T["ground_truth"]
     gtp = gt.pivot_table(index=["turn_id", "step_name"], columns="component", values="days", aggfunc="sum", fill_value=0.0)
-    for c_ in ["carried_over", "assignment_delay", "scheduling_delay", "start_delay", "overrun", "rework", "wait_material", "wait_access"]:
+    for c_ in ["carried_over", "late_assignment", "late_start", "overrun"]:
         if c_ not in gtp:
             gtp[c_] = 0.0
     key2turn = {(r.unit_hmy, r.move_out_date): r.turn_id for r in T["turn_index"].itertuples()}
     sim_by_id = {t.turn_id: t for lst in sims_by_prop.values() for t in lst}
     pred_bad = gt_bad = n_chk = grp_bad = 0
-    missing_end = set(sa.loc[(sa.status == "Completed") & sa.actual_end.isna(), "workorder_identifier"])
+    gt_examples: list = []
     for (hmy, mo_s), g in work.groupby(["unit_hmy", "move_out_date"]):
         tid = key2turn.get((hmy, mo_s))
         if tid is None:
@@ -1291,8 +1391,12 @@ def validate(P_list, sims_by_prop, T, ml, vstress_unused, out: Path, run_model: 
         t = sim_by_id[tid]
         info = {}
         for s, gs in g.groupby("step"):
-            gs = gs.sort_values("scheduled_start_l")
-            done = gs.status.isin(["Completed", "Cannot Complete"]).all() and gs.actual_end_l.notna().all() and gs.asg_l.notna().all()
+            gs = gs.sort_values(["actual_start_l", "scheduled_start_l"])
+            # finished = the last appointment that is not closed is Completed (TRD 8.1); a failed attempt with no retry booked is not finished
+            # follow-up (rework) work is detail under Final QA: it never finishes the step, only a Final QA walk does
+            walks = gs[gs.work_type != FOLLOWUP_WORK_TYPE]
+            done = (len(walks) > 0 and walks.status.iloc[-1] == "Completed" and gs.status.isin(["Completed", "Cannot Complete"]).all()
+                    and gs.actual_end_l.notna().all() and gs.asg_l.notna().all())
             info[s] = dict(done=done, start=gs.actual_start_l.min(), end=gs.actual_end_l.max(), asg=gs.asg_l.min(), ss=gs.scheduled_start_l.min(),
                            cc=gs[gs.status == "Cannot Complete"].actual_end_l.max() if (gs.status == "Cannot Complete").any() else pd.NaT)
         if set(info) - set(t.steps):
@@ -1307,7 +1411,8 @@ def validate(P_list, sims_by_prop, T, ml, vstress_unused, out: Path, run_model: 
             i = info[s]
             if i["start"] < ready:
                 pred_bad += 1
-            D = lambda x: (x - t.mo).total_seconds() / 86400
+            cal_ = cals[tid[2:8]]
+            D = lambda x: cal_.wdelta(t.mo, x)  # working days (D18)
             pl = t.plan[s]
             rd = D(ready)
             al = max(0.0, D(i["asg"]) - rd)
@@ -1315,16 +1420,20 @@ def validate(P_list, sims_by_prop, T, ml, vstress_unused, out: Path, run_model: 
             got = dict(carried=rd - pl["pr"], asg=al - pl["a"], start=(D(i["start"]) - bd) - pl["s"], dur=(D(i["end"]) - D(i["start"])) - pl["d"])
             if (tid, s) not in gtp.index:
                 gt_bad += 1
+                if len(gt_examples) < 5:
+                    gt_examples.append(f"{tid}/{s}: finished in source tables but no ground_truth row (sim end {t.res[s]['end']}, statuses {list(g[g.step == s].status)})")
                 continue
             r_ = gtp.loc[(tid, s)]
-            exp = dict(carried=r_.carried_over, asg=r_.assignment_delay, start=r_.scheduling_delay + r_.start_delay,
-                       dur=r_.overrun + r_.rework + r_.wait_material + r_.wait_access)
+            exp = dict(carried=r_.carried_over, asg=r_.late_assignment, start=r_.late_start, dur=r_.overrun)
             n_chk += 1
             if any(abs(got[k] - exp[k]) > 2e-3 for k in got):
                 gt_bad += 1
+                if len(gt_examples) < 5:
+                    gt_examples.append(f"{tid}/{s}: " + ", ".join(f"{k} {got[k]:.3f} vs {exp[k]:.3f}" for k in got if abs(got[k] - exp[k]) > 2e-3))
     rep.add("hard", "turns group by (unit_hmy, move_out_date) into known steps", "all", 0, grp_bad, 0, grp_bad == 0)
     rep.add("hard", "predecessor-respecting (step starts after predecessors end)", "all", 0, pred_bad, 0, pred_bad == 0)
-    rep.add("hard", f"ground_truth equals what timestamps imply ({n_chk} steps checked)", "all", 0, gt_bad, 0, gt_bad == 0)
+    rep.add("hard", f"ground_truth equals what timestamps imply ({n_chk} steps checked)", "all", 0,
+            gt_bad if not gt_examples else f"{gt_bad}; first: {' | '.join(gt_examples)}", 0, gt_bad == 0)
     sums = gt.groupby(["turn_id", "step_name"]).days.sum()
     bad = sum(1 for (tid, s), v in sums.items() if abs(v - sim_by_id[tid].res[s]["gap"]) > 1e-3)
     rep.add("hard", "ground_truth components add up to each step's gap", "all", 0, bad, 0, bad == 0)
@@ -1365,7 +1474,7 @@ def validate(P_list, sims_by_prop, T, ml, vstress_unused, out: Path, run_model: 
         rep.add("warn", f"story: problem neighborhood '{P.problem}' late % vs others", P.code, ">= others + 15 pts",
                 f"{nl[P.problem]:.0f}% vs {others:.0f}%", "", nl[P.problem] >= others + 15)
         infl = [t for t in sims if t.qa_end > AS_OF and t.spec.inflight]
-        behind = [t for t in infl if any(t.mo + timedelta(days=t.plan[s]["pf"]) < AS_OF < t.res[s]["end"] for s in t.steps)]
+        behind = [t for t in infl if any(t.plan[s]["pf_dt"] < AS_OF < t.res[s]["end"] for s in t.steps)]
         nb = len({t.spec.neigh for t in behind})
         rep.add("warn", "in-flight turns: >=3 behind plan across >=2 neighborhoods", P.code, ">=3 / >=2", f"{len(behind)} / {nb}", "", len(behind) >= 3 and nb >= 2)
         rep.add("warn", "in-flight turns per unit count (%)", P.code, "3 to 5", round(100 * len(infl) / c["units"], 1), "", 2.5 <= 100 * len(infl) / c["units"] <= 5.5)
@@ -1393,23 +1502,48 @@ def validate(P_list, sims_by_prop, T, ml, vstress_unused, out: Path, run_model: 
         rest = il.drop("Dan Whitfield").mean()
         rep.add("warn", "story: Dan Whitfield inspection start lag vs other Buckley techs (days)", "BUCK01", "higher",
                 f"{il['Dan Whitfield']:.2f} vs {rest:.2f}", "", il["Dan Whitfield"] > rest + 1)
-    # ---------------- baseline model
+    # ---------------- baseline model (decision D30)
+    # Target: MAE <= 4 days at snapshot day 10 and >= 30% better than the naive guess (the training mean), on the time split,
+    # using only turns finished at the data date (label_observed): an unfinished turn's outcome is not observable.
+    # Days 4 and 8 and a cross-validated day 10 MAE are reported for information.
     if run_model and ml is not None and len(ml):
         try:
             from sklearn.ensemble import GradientBoostingRegressor
-            X = pd.get_dummies(ml.drop(columns=["turn_id", "snapshot_at", "days_to_ready", "final_slip_days", "will_miss_target", "_max_info"]),
+            from sklearn.model_selection import GroupKFold
+            lab = ml[ml.label_observed].copy()
+            X = pd.get_dummies(lab.drop(columns=["turn_id", "snapshot_at", "days_to_ready", "final_slip_days", "will_miss_target",
+                                                 "label_observed", "_max_info"]),
                                columns=["property_code", "neighborhood", "current_step"]).astype(float)
+            y = lab.days_to_ready
             mo_map = T["turn_index"].set_index("turn_id").move_out_date
-            is_train = pd.to_datetime(ml.turn_id.map(mo_map)) < pd.Timestamp(ML_CUTOFF)
-            m_ = GradientBoostingRegressor(n_estimators=200, max_depth=3, learning_rate=.08, random_state=0)
-            m_.fit(X[is_train], ml.days_to_ready[is_train])
-            te = (~is_train) & (ml.snapshot_day == 4)
-            pred = m_.predict(X[te])
-            err = (pred - ml.days_to_ready[te]).abs()
-            for pc, e in err.groupby(ml.property_code[te]):
-                rep.add("warn", "baseline model MAE on days_to_ready at snapshot day 4", pc, "<=3", round(float(e.mean()), 2), "", e.mean() <= 3)
-                if e.mean() < .5:
-                    rep.add("warn", "baseline model near-perfect: check for leakage", pc, ">=0.5", round(float(e.mean()), 2), "", False)
+            is_train = pd.to_datetime(lab.turn_id.map(mo_map)) < pd.Timestamp(ML_CUTOFF)
+            mk = lambda: GradientBoostingRegressor(n_estimators=200, max_depth=3, learning_rate=.08, random_state=0)
+            m_ = mk().fit(X[is_train], y[is_train])
+            naive = float(y[is_train].mean())
+            for day in (4, 8, 10):
+                te = (~is_train) & (lab.snapshot_day == day)
+                if not te.any():
+                    continue
+                err = (m_.predict(X[te]) - y[te]).abs()
+                nerr = (naive - y[te]).abs()
+                for pc, e in err.groupby(lab.property_code[te]):
+                    base = float(nerr[e.index].mean())
+                    gain = 100 * (1 - e.mean() / base) if base > 0 else 0.0
+                    label = f"baseline model MAE at snapshot day {day} (naive {base:.2f}, {gain:.0f}% better, n={len(e)})"
+                    if day == 10:
+                        rep.add("warn", label, pc, "<=4 and >=30% better", round(float(e.mean()), 2), "", e.mean() <= 4 and gain >= 30)
+                    else:
+                        rep.add("info", label, pc, "", round(float(e.mean()), 2), "", True)
+                    if e.mean() < .5:
+                        rep.add("warn", f"baseline model near-perfect at day {day}: check for leakage", pc, ">=0.5", round(float(e.mean()), 2), "", False)
+            d10 = lab.snapshot_day == 10
+            errs = []
+            for tri, tei in GroupKFold(5).split(X, y, lab.turn_id):
+                g = mk().fit(X.iloc[tri], y.iloc[tri])
+                m = d10.iloc[tei].values
+                errs += list((g.predict(X.iloc[tei][m]) - y.iloc[tei][m]).abs())
+            if errs:
+                rep.add("info", f"baseline model 5-fold cross-validated MAE at snapshot day 10 (n={len(errs)})", "all", "", round(float(np.mean(errs)), 2), "", True)
         except ImportError:
             log("scikit-learn not installed: baseline model skipped")
     pd.DataFrame(rep.rows).to_csv(out / "validation_report.csv", index=False)

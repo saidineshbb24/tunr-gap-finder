@@ -2,8 +2,8 @@
 
 | | |
 |---|---|
-| Version | 0.3 (review fixes applied, for grilling) |
-| Status | Draft. Applies the two reviews of 0.1 and 0.2 (see §22). Decisions D7 to D29 are `Proposed` in `docs/decisions.md`. Becomes 1.0 when agreed (see README, "Versioning the TRD") |
+| Version | 0.4 (draft, for grilling) |
+| Status | Draft. Applies the two reviews of 0.1 and 0.2 (see §22). Decisions D7 to D32 are `Proposed` in `docs/decisions.md`. Becomes 1.0 when agreed (see README, "Versioning the TRD") |
 | Date | 2026-12-17 |
 | Build window | Thu 17 Dec 10:00 to Fri 18 Dec 10:00. Demo Fri 10:30 |
 | Sources | Hackathon One Pager (Turn Gap Finder section); Turn KPI report (COM KPI and Occupancy KPI, Sep-25 to Nov-26); `GLOSSARY.md`; `CLAUDE.md`; `docs/decisions.md`; `docs/cause-catalogue.md`; `docs/data-generator-prompt.md`; csp-be at commit `58070af` (2026-11-13); csp-fe at commit `d0fb059a` (2026-11-10) |
@@ -49,7 +49,7 @@ Listed first so the grilling attacks them first.
 | A1 | A turn starts at move-out, not at notice. No notice date exists in csp-be | `[CONTEXT]` no notice field in any model | The One Pager says "from notice". The notice window becomes a Vision cause (C01) |
 | A2 | Move-in ready = Final QA passes | `[ONE-PAGER]` key terms | If Final QA rows are missing in real data (R4), move-in ready = the last finished trade step |
 | A3 | Rent per vacant day is $60 | `[ONE-PAGER]` assumption, not in the KPI report | Money figures scale linearly; it is one setting |
-| A4 | One property proves the core; two are generated so properties can be compared | `[ONE-PAGER]` initial scope; `[TEAM]` generator default | None |
+| A4 | One property proves the core, and the demo uses one: Buckley (`--properties 1 --seed 42`, 36 months). The generator default stays 2, so properties can be compared when more than one is generated | `[ONE-PAGER]` initial scope; `[TEAM D31]` | The portfolio view (O2) and cross-property questions need 2 or more properties and are cut unless they are generated |
 | A5 | Steps run in sequence: Inspection, Repairs, Paint, Flooring, Cleaning, Final QA. Each step waits for the previous step present in the turn. Overlapping steps are Vision | `[TEAM]` review E1 | Predecessor rules in §8 change; the formula does not |
 | A6 | Everything shown is derived from timestamps; nothing is entered by hand except overrides | `[TEAM D2]` | None |
 | A7 | Days are **working days**: the property's operating hours and holidays, one standard day length per property. Late or not is judged by **calendar date** | `[TEAM]` review E8, F7, F8 | If managers count calendar days, change one helper; the rules stay |
@@ -497,7 +497,7 @@ Property dashboard (S1) ──► Neighborhood view (S2) ──► Turn detail (
         │                          ▲                          │
         ├──► Resource scorecard (S4) ──────────────────────────┘ (resource name links to S4 filtered)
         ├──► Money view (S5, O1)
-        └──◄ Portfolio view (S6, O2): pick a property to open its S1
+        └──◄ Portfolio view (S6, O2, needs 2 or more properties): pick a property to open its S1
 ```
 An "Ask" button (O4b) sits in the top bar on every screen and opens the assistant in a side panel.
 - **Top filter bar**, one row, present on S1, S2, S4 and S5:
@@ -616,11 +616,11 @@ Build in this order, only after Core is done (§18) `[TEAM]`. Insight cards (S1)
 | ID | Feature | Design | Size | Depends on | Cut line |
 |---|---|---|---|---|---|
 | O1 | Money view | §11.5 | S | Core rollup | Keep, cheap |
-| O2 | Portfolio view (multiple properties) | §12.1 | S to M | Core; generator `--properties 8` or more | Keep if the generator handles N > 2 |
+| O2 | Portfolio view (multiple properties) | §12.1 | S to M | Core; generator with 2 or more properties | Cut for the one-property demo (D31). Keep only if 2 or more properties are generated |
 | O3 | At-risk list | Already on S1 (turn table, at-risk filter); O3 adds a "next 7 days" view sorted by days at risk | S | §9 prediction | Keep |
 | O4 | AI assistant: (a) explain one turn, (b) answer questions on historic data | §12.2 | M (a), M (b) | S3; engine interface | (a) cut if not working when optional time runs out; (b) cut if (a) is not done |
 | O5 | What-if | Re-derive with one resource's lags set to the step P50; show days and dollars saved | M | `derive` with modified sources | Cut before O4 |
-| O6 | ML predicted move-in ready | scikit-learn GradientBoostingRegressor on generator Tier 3 features; P10 to P90 band; time split before 2026-07-01 | M | Generator Tier 3 | Stretch; Core prediction is the fallback |
+| O6 | ML predicted move-in ready | scikit-learn GradientBoostingRegressor on generator Tier 3 features; P10 to P90 band; time split before 2026-07-01. Target: MAE of 4 days or less at snapshot day 10 and at least 30% better than the naive guess (the training mean), on the time split with unfinished turns excluded; the cross-validated MAE is reported beside it; days 4 and 8 are reported, not targets. It must also beat the Core §9 prediction, otherwise the Core prediction is used (D30) | M | Generator Tier 3 | Stretch; Core prediction is the fallback |
 | O7 | Days-lost flow | Flow diagram (Sankey): step → component → resource, widths = days lost, for the filtered range | M | Core rollup | Visual extra; ranked bars already answer the question |
 | O8 | Duration spread per resource | Distribution strip of step durations per resource, with the step P50 as a reference line; shows an inconsistent resource, not just a slow one | M | Core | Cut before O7 |
 | O9 | Live updates | Tiles and at-risk list refresh when data changes, using server-sent events as csp-fe already does (fe:src/services/sseService.ts:6,118); the demo uses a replay feed that releases one day of generated events every few seconds | M | Core; a replay script | Cut first if time is short |
@@ -663,7 +663,7 @@ Build in this order, only after Core is done (§18) `[TEAM]`. Insight cards (S1)
   2. "Why were August to October turns slower at Buckley?"
   3. "Which step is most often the root step for late turns?"
   4. "How many turns are at risk this week, and why?"
-  5. "Compare Buckley and Cottonwood on days lost per 100 units."
+  5. "Compare Buckley and Cottonwood on days lost per 100 units." (shown only when 2 or more properties are loaded, D31)
 - **Test set:** 15 questions with answers computed directly from the engine, kept next to the accuracy scorer and scored in §13.
 - **Cost:** about 4,000 to 8,000 tokens per question.
 - **Fallback:** if the model call fails, show "The assistant is unavailable" with a link to the screen that answers the starter question.
@@ -682,6 +682,7 @@ Build in this order, only after Core is done (§18) `[TEAM]`. Insight cards (S1)
 | Root step match rate | ≥ 85% |
 | Breakdown sum check (other = 0 without an override) | 100% |
 | Planned-date backtest (§9) | ≤ 3 days median |
+| Predicted move-in ready, ML (O6, D30) | MAE ≤ 4 days at snapshot day 10 and ≥ 30% better than the naive guess, unfinished turns excluded; cross-validated MAE and days 4 and 8 reported; must beat the §9 Core prediction |
 | Assistant test set (O4b): answers with the right numbers | ≥ 13 of 15, and 0 invented numbers |
 
 If a target is missed, the report shows by how much, and the demo states the real number.
@@ -689,7 +690,7 @@ If a target is missed, the report shows by how much, and the demo states the rea
 ## 14. Non-functional targets (demo)
 | Target | Value | How checked |
 |---|---|---|
-| Generator, 2 / 8 properties | under 60 s / under 3 min | timed run |
+| Generator, 1 / 2 / 8 properties | under 30 s / under 60 s / under 3 min | timed run |
 | Back-end start (load and derive), 8 properties | under 30 s | log line |
 | API p95, any read endpoint | under 300 ms locally | 100-call script |
 | Page ready after navigation | under 2 s on a laptop | manual |
@@ -806,6 +807,7 @@ Version rules are in the README, "Versioning the TRD".
 | 0.1 | 2026-12-17 | First shared draft | D1 to D17 |
 | 0.2 | 2026-12-17 | Engine-rule revision shared outside the repo, after the first review | |
 | 0.3 | 2026-12-17 | Applies both reviews: working time, step and attempt rules, failed Final QA, open steps and the data date, overrides keep the original plan, baselines from property level, root step = largest, one days-lost rule and date basis, scorecard on resource-owned days, testable insight rule, full Core API examples, demo turn recomputed, Core done defined. See §22 | D12, D18 to D29 |
+| 0.4 | 2026-12-17 | Demo uses one property, Buckley (A4); O2 portfolio view cut for it and the cross-property assistant question made conditional (§12, §12.2); ML target set at snapshot day 10: MAE ≤ 4 days and ≥ 30% better than the naive guess (O6, §13); generator timing target for 1 property (§14). Calibration choices recorded in D32 | D30, D31, D32 |
 
 ## 22. Review items and where they landed
 Two reviews: of 0.1 (E, A, C items) and of 0.2 (F items). Status: **Applied** in this version, **Pending** (needs the 0.2 text or a team call).

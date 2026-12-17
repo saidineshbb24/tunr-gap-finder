@@ -8,6 +8,7 @@ The team's generator prompt, with the agreed fixes applied (decisions D1 to D4 i
 - MATERIAL_WAIT and RESIDENT_ACCESS are planted only through their observable traces (time sheet gaps, Pending Vendor Action), never as bare labels.
 - Step shares are renormalised when steps are skipped. The Buckley July conflict is resolved. scikit-learn is allowed. Calibration checks are warnings; integrity checks are hard failures.
 - Work is tiered so the generator cannot eat the whole hackathon.
+- The ML target moves from snapshot day 4 to snapshot day 10, because a learning-curve check showed day 4 error does not fall below about 4.9 days however much history is generated.
 
 Copy everything below the line.
 
@@ -147,7 +148,7 @@ Not generated here (the app builds these from source tables, decision D2): `turn
 - Turns per year, mean days to ready, mean start lag, QA fail rate and vacancy against the calibration targets.
 - Monthly volume and cycle-time shapes vs the seasonality table (correlation).
 - Each story detectable (per-neighborhood late %, per-vendor overrun, per-technician lag).
-- Baseline model (scikit-learn GradientBoostingRegressor) trained on turns before 2026-07-01, tested after, MAE per property on `days_to_ready` at snapshot day 4. Target under 3 days. If near perfect, add noise.
+- Baseline model (scikit-learn GradientBoostingRegressor) trained on turns before 2026-07-01, tested after, MAE per property on `days_to_ready` at snapshot days 4, 8 and 10. Target (D30): MAE at or under 4 days at snapshot day 10 and at least 30% better than the naive guess, excluding turns unfinished at the data date; report the cross-validated MAE beside it. Days 4 and 8 are reported, with the naive (training mean) MAE beside them, but are not targets: early in a turn the per-turn randomness cannot be predicted (Buckley: about 4.9 days at day 4, 3.9 at day 10 on the July-onward split, 3.0 cross-validated). If near perfect, check for leakage.
 
 # DELIVERABLES
 1. `generate_turn_data.py` (numpy, pandas, faker; scikit-learn for the Tier 3 model only; CLI args; seeded).
