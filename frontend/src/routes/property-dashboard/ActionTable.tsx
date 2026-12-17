@@ -1,0 +1,246 @@
+import { ConfigProvider, Dropdown, Table, type TableColumnsType } from "antd";
+import { type Ref, useMemo, useState } from "react";
+import { useNavigate } from "react-router-dom";
+import { usePropertyTurns } from "@/api/property";
+import { useAsk } from "@/components/assistant/AskContext";
+import { Card, CardHeader } from "@/components/ui/Card";
+import { cx } from "@/components/ui/cx";
+import { Icon } from "@/components/ui/IconCircle";
+import { EmptyState, InlineError } from "@/components/ui/States";
+import { StatusChip } from "@/components/ui/StatusChip";
+import { type Filters, useFilterSearch, useFilters } from "@/hooks/useFilters";
+import { colors } from "@/theme/tokens";
+import type { Component, TurnStatus } from "@/types/common.type";
+import type { TurnListItem } from "@/types/property.type";
+import { COMPONENT_LABEL, STATUS_LABEL, formatDay, formatSlip, initials } from "@/utils/format";
+import { turnReason } from "@/utils/turnReason";
+import { neighborhoodStyle } from "./neighborhoodStyle";
+
+export type ActionTab = "all" | "late" | "at_risk";
+const TAB_STATUS: Record<ActionTab, TurnStatus[]> = { all: ["late", "at_risk"], late: ["late"], at_risk: ["at_risk"] };
+const PAGE_SIZE = 20;
+/** Rows shown before "View all". */
+const PREVIEW_ROWS = 5;
+
+/** Avatar tints, fixed per resource so a person keeps one colour on every row. */
+const AVATAR = ["bg-[#dbeafe] text-primary", "bg-[#ede9fe] text-[#6d28d9]", "bg-[#fef3c7] text-risk", "bg-[#ccfbf1] text-[#0f766e]", "bg-[#fce7f3] text-[#be185d]", "bg-[#e2e8f0] text-ink-2"];
+function avatarTone(id: string) {
+  return AVATAR[[...id].reduce((a, c) => a + c.charCodeAt(0), 0) % AVATAR.length];
+}
+
+function ResourceStack({ resources }: { resources?: TurnListItem["resources"] }) {
+  if (!resources?.length) return <span className="text-[13px] text-subtle">-</span>;
+  const shown = resources.slice(0, 3);
+  const more = resources.length - shown.length;
+  return (
+    <span className="flex items-center" aria-label={resources.map((r) => r.resource_name).join(", ")}>
+      {shown.map((r, i) => (
+        <span
+          key={r.resource_id}
+          title={r.resource_name}
+          className={cx("flex size-8 shrink-0 items-center justify-center rounded-full text-[11px] font-semibold ring-2 ring-white", avatarTone(r.resource_id), i > 0 && "-ml-1.5")}
+        >
+          {initials(r.resource_name)}
+        </span>
+      ))}
+      {more > 0 && <span className="-ml-1.5 flex size-8 shrink-0 items-center justify-center rounded-full bg-well text-[11px] font-semibold text-ink-3 ring-2 ring-white">+{more}</span>}
+    </span>
+  );
+}
+
+function StepsMeter({ done, total }: { done?: number; total?: number }) {
+  if (done == null || !total) return <span className="text-[13px] text-subtle">-</span>;
+  return (
+    <span className="flex items-center gap-3">
+      <span className="w-7 text-[13px] font-semibold text-ink">
+        {done}/{total}
+      </span>
+      <span className="relative h-1.5 w-[90px] overflow-hidden rounded-full bg-track">
+        <span className="absolute inset-y-0 left-0 rounded-full bg-[linear-gradient(90deg,#3b82f6,#8b5cf6)]" style={{ width: `${(done / total) * 100}%` }} />
+      </span>
+    </span>
+  );
+}
+
+function FilterTag({ label, onClear }: { label: string; onClear: () => void }) {
+  return (
+    <span className="inline-flex items-center gap-1.5 rounded-full bg-primary-100 py-0.5 pl-2.5 pr-1 text-xs font-semibold text-primary">
+      {label}
+      <button type="button" onClick={onClear} aria-label={`Clear ${label}`} className="cursor-pointer rounded-full px-1.5 hover:bg-primary-200">
+        ×
+      </button>
+    </span>
+  );
+}
+
+interface Props {
+  filters: Filters;
+  /** Status picked on a KPI tile. */
+  tab: ActionTab;
+  onTab: (t: ActionTab) => void;
+  counts: { late: number; at_risk: number };
+  search: string;
+  /** Primary cause picked on "Where the days go" (TRD 11.2: click a bar filters by that component). */
+  component: Component | null;
+  onClearComponent: () => void;
+  /** From S4 "View turns" and row clicks: `?resource_id=V02`. */
+  resourceId: string | null;
+  onClearResource: () => void;
+  className?: string;
+}
+
+/** Open turns that are late or at risk (TRD 11.2 action table, F5). Row click opens the turn detail. */
+export function ActionTable({ filters, tab, onTab, counts, search, component, onClearComponent, resourceId, onClearResource, className, ref }: Props & { ref?: Ref<HTMLElement> }) {
+  const [page, setPage] = useState(1);
+  const [expanded, setExpanded] = useState(false);
+  const navigate = useNavigate();
+  const keep = useFilterSearch();
+  const { reset } = useFilters();
+  const { ask } = useAsk();
+  const q = usePropertyTurns(filters, { status: TAB_STATUS[tab], component: component ?? undefined, resourceId: resourceId ?? undefined, openOnly: true, sort: "slip_desc", page, size: PAGE_SIZE });
+
+  const open = (t: TurnListItem) => navigate(`/turns/${encodeURIComponent(t.turn_id)}${keep}`);
+  const filtered = tab !== "all" || !!component || !!resourceId || !!search.trim();
+  const showAll = expanded || filtered;
+
+  const rows = useMemo(() => {
+    const all = q.data?.data.turns ?? [];
+    const s = search.trim().toLowerCase();
+    const hits = s ? all.filter((t) => [t.unit_code, t.turn_id, t.neighborhood_name, t.root_step, t.open_step, turnReason(t), ...(t.resources ?? []).map((r) => r.resource_name)].some((v) => v?.toLowerCase().includes(s))) : all;
+    return showAll ? hits : hits.slice(0, PREVIEW_ROWS);
+  }, [q.data, search, showAll]);
+
+  const total = q.data?.pagination.total ?? counts.late + counts.at_risk;
+
+  const columns: TableColumnsType<TurnListItem> = [
+    {
+      title: "Unit",
+      key: "unit",
+      render: (_, t) => {
+        const s = neighborhoodStyle(t.neighborhood_name);
+        return (
+          <span className="flex items-center gap-3">
+            <span className={cx("flex size-10 shrink-0 items-center justify-center rounded-xl", s.tile)}>
+              <Icon src={s.icon} size={18} />
+            </span>
+            <span className="flex flex-col gap-0.5 whitespace-nowrap">
+              <span className="text-sm font-semibold text-ink">{t.unit_code}</span>
+              <span className="text-xs text-muted">
+                {t.neighborhood_name}
+                {t.bedrooms != null && ` · ${t.bedrooms} bed`}
+              </span>
+            </span>
+          </span>
+        );
+      },
+    },
+    { title: "Status", dataIndex: "status", width: 120, render: (s: TurnStatus) => <StatusChip status={s} /> },
+    {
+      title: "Why",
+      key: "why",
+      width: 260,
+      render: (_, t) => <span className="text-[13px] font-semibold text-ink">{turnReason(t)}</span>,
+    },
+    { title: "Steps done", key: "steps", width: 160, render: (_, t) => <StepsMeter done={t.steps_done} total={t.steps_total} /> },
+    { title: "Resources", key: "resources", width: 120, render: (_, t) => <ResourceStack resources={t.resources} /> },
+    {
+      title: "Ready by",
+      key: "ready",
+      width: 110,
+      // Every row is an open turn, so the date is always a prediction (never an actual finish).
+      render: (_, t) => (
+        <span className="flex flex-col gap-0.5 whitespace-nowrap" title={`Planned move-in ready ${formatDay(t.planned_move_in_ready)}`}>
+          <span className="text-[13px] font-semibold italic text-risk">{formatDay(t.predicted_move_in_ready)}</span>
+          <span className="text-[11px] text-subtle">Predicted</span>
+        </span>
+      ),
+    },
+    {
+      title: "Slip",
+      dataIndex: "slip_days",
+      width: 92,
+      sorter: (a, b) => a.slip_days - b.slip_days,
+      render: (d: number) => <span className={cx("text-sm font-semibold", d > 0 ? "text-late" : "text-ink")}>{formatSlip(d)}</span>,
+    },
+    {
+      key: "menu",
+      width: 40,
+      render: (_, t) => (
+        <span onClick={(e) => e.stopPropagation()}>
+          <Dropdown
+            trigger={["click"]}
+            menu={{
+              items: [
+                { key: "open", label: "Open turn" },
+                { key: "ask", label: "Ask why it is late" },
+              ],
+              onClick: ({ key }) => (key === "open" ? open(t) : ask(`Why is ${t.unit_code} ${t.status === "late" ? "late" : "at risk"}?`)),
+            }}
+          >
+            <button type="button" aria-label={`Actions for ${t.unit_code}`} className="flex size-8 cursor-pointer items-center justify-center rounded-full text-lg leading-none text-subtle hover:bg-well hover:text-ink">
+              ⋮
+            </button>
+          </Dropdown>
+        </span>
+      ),
+    },
+  ];
+
+  return (
+    <Card ref={ref} id="turns" className={cx("flex min-w-px flex-col scroll-mt-6 px-3 pb-3 pt-[22px]", className)}>
+      <CardHeader
+        className="pb-3 pl-3 pr-2"
+        title="Turns that need action"
+        subtitle={
+          filtered && !search.trim() ? (
+            <span className="inline-flex flex-wrap items-center gap-2">
+              {tab !== "all" && <FilterTag label={`Status: ${STATUS_LABEL[tab as TurnStatus]}`} onClear={() => onTab("all")} />}
+              {component && <FilterTag label={`Primary cause: ${COMPONENT_LABEL[component]}`} onClear={onClearComponent} />}
+              {resourceId && <FilterTag label={`Resource: ${resourceId}`} onClear={onClearResource} />}
+            </span>
+          ) : (
+            "Late and at-risk, sorted by slip"
+          )
+        }
+        right={
+          !filtered &&
+          total > PREVIEW_ROWS && (
+            <button type="button" onClick={() => setExpanded((e) => !e)} className="inline-flex cursor-pointer items-center gap-2 rounded-full px-3 py-2 text-sm font-medium text-ink-2 hover:bg-well">
+              {expanded ? "Show fewer" : `View all ${total}`}
+              <span aria-hidden className={cx("transition-transform", expanded && "-rotate-90")}>
+                →
+              </span>
+            </button>
+          )
+        }
+      />
+      {q.error ? (
+        <div className="px-3 py-6">
+          <InlineError error={q.error} />
+        </div>
+      ) : (
+        <ConfigProvider theme={{ components: { Table: { headerBg: "transparent", headerColor: colors.muted, headerBorderRadius: 0, cellPaddingBlock: 14 } } }}>
+          <Table<TurnListItem>
+            rowKey="turn_id"
+            size="middle"
+            columns={columns}
+            dataSource={rows}
+            loading={q.isLoading || (q.isFetching && q.isPlaceholderData)}
+            onRow={(t) => ({ onClick: () => open(t), className: "cursor-pointer" })}
+            pagination={
+              showAll &&
+              (q.data?.pagination.total_pages ?? 1) > 1 && {
+                current: page,
+                pageSize: PAGE_SIZE,
+                total: q.data?.pagination.total,
+                onChange: setPage,
+                showSizeChanger: false,
+              }
+            }
+            locale={{ emptyText: <EmptyState text={search ? "No turns match your search" : "No late or at-risk turns in this range"} onReset={search ? undefined : reset} /> }}
+          />
+        </ConfigProvider>
+      )}
+    </Card>
+  );
+}

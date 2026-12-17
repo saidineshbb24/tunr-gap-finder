@@ -1,0 +1,45 @@
+import { Checkbox, Dropdown } from "antd";
+import chevDownSm from "@/assets/icons/chev-down-sm.svg";
+import { Icon } from "./IconCircle";
+
+interface Props<V extends string> {
+  icon: string;
+  label: string;
+  options: V[];
+  /** Selected values; empty means all. */
+  value: V[];
+  onChange: (next: V[]) => void;
+}
+
+/** Filter pill with a multi-select dropdown. Shows "All N" when nothing is picked (TRD 11.1). */
+export function FilterChip<V extends string>({ icon, label, options, value, onChange }: Props<V>) {
+  const summary = value.length === 0 || value.length === options.length ? `All ${options.length}` : value.length === 1 ? value[0] : `${value.length} of ${options.length}`;
+  const toggle = (v: V) => onChange(value.includes(v) ? value.filter((x) => x !== v) : [...value, v]);
+  return (
+    <Dropdown
+      trigger={["click"]}
+      popupRender={() => (
+        <div className="flex min-w-48 flex-col gap-1 rounded-2xl border border-line-soft bg-white p-2 shadow-pop">
+          {options.map((o) => (
+            <label key={o} className="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-1.5 text-[13px] text-ink-2 hover:bg-well">
+              <Checkbox checked={value.includes(o)} onChange={() => toggle(o)} />
+              {o}
+            </label>
+          ))}
+          {value.length > 0 && (
+            <button type="button" onClick={() => onChange([])} className="mt-1 cursor-pointer rounded-lg px-2 py-1.5 text-left text-[13px] font-medium text-primary hover:bg-well">
+              Show all
+            </button>
+          )}
+        </div>
+      )}
+    >
+      <button type="button" className="inline-flex shrink-0 cursor-pointer items-center gap-2 rounded-full border border-line bg-white px-3.5 py-2.5 text-[13px] hover:bg-well">
+        <Icon src={icon} size={16} />
+        <span className="font-medium text-ink-2">{label}</span>
+        <span className="font-semibold text-ink">{summary}</span>
+        <Icon src={chevDownSm} size={14} />
+      </button>
+    </Dropdown>
+  );
+}

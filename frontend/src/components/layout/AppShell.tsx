@@ -1,0 +1,48 @@
+import { lazy, Suspense, useCallback, useMemo, useState } from "react";
+import { Outlet } from "react-router-dom";
+import { AskContext, type AskState } from "../assistant/AskContext";
+import { TopNav } from "./TopNav";
+
+// The drawer is not on screen until asked for, so load it lazily (performance rule 4).
+const AskDrawer = lazy(() => import("../assistant/AskDrawer"));
+
+/** Top nav, page content and the Ask side panel. Pages render their own header. */
+export function AppShell() {
+  const [open, setOpen] = useState(false);
+  const [everOpened, setEverOpened] = useState(false);
+  const [pendingQuestion, setPending] = useState<string | null>(null);
+
+  const ask = useCallback((question?: string) => {
+    setPending(question ?? null);
+    setEverOpened(true);
+    setOpen(true);
+  }, []);
+
+  const value = useMemo<AskState>(
+    () => ({
+      open,
+      setOpen: (o) => {
+        if (o) setEverOpened(true);
+        setOpen(o);
+      },
+      ask,
+      pendingQuestion,
+      clearPending: () => setPending(null),
+    }),
+    [open, ask, pendingQuestion],
+  );
+
+  return (
+    <AskContext.Provider value={value}>
+      <div className="mx-auto flex w-full max-w-[1440px] flex-col gap-5 px-8 pb-8 pt-6">
+        <TopNav />
+        <Outlet />
+      </div>
+      {everOpened && (
+        <Suspense fallback={null}>
+          <AskDrawer />
+        </Suspense>
+      )}
+    </AskContext.Provider>
+  );
+}
