@@ -70,7 +70,7 @@ export interface PropertySummary extends AsOf {
   late_per_week: { week: string; late: number }[];
   neighborhoods: NeighborhoodRollup[];
   insights: Insight[];
-  /** Design extension: "Days lost per month" chart on S1 (last 6 months, own days on the critical path). */
+  /** Design extension: "Days lost per month" chart on S1 (the months the range touches, own days on the critical path). */
   days_lost_by_month?: { month: string; days: number; late: number; top_component: Component | null }[];
 }
 

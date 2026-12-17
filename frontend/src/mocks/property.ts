@@ -1,7 +1,8 @@
 // Mock data for the property endpoints. Numbers match the Figma flow so screens can be checked against it.
 // Exported constants are shared with other mock files so every screen tells the same story.
 import type { NeighborhoodRollup, PropertyListItem, PropertySummary, TurnListItem } from "@/types/property.type";
-import { asList, MOCK_AS_OF, type MockHandler, MockHttpError, paged } from "./types";
+import dayjs from "dayjs";
+import { asList, MOCK_AS_OF, type MockHandler, MockHttpError, type MockRange, mockRange, paged } from "./types";
 
 export const PROPERTIES: PropertyListItem[] = [
   { property_code: "BUCK01", name: "Buckley", units: 174, turns_in_range: 142, in_progress: 14, late: 9, at_risk: 4, late_pct: 0.31, avg_slip_days: 2.8, days_lost_per_100_units: 39.7, top_component: "overrun" },
@@ -132,61 +133,118 @@ export const CALENDAR_TURNS: TurnListItem[] = [
 const RESOURCE_TURNS: Record<string, string[]> = {};
 for (const [unit, names] of Object.entries(RESOURCES_BY_UNIT)) for (const n of names) (RESOURCE_TURNS[RESOURCE_IDS[n]] ??= []).push(unit);
 
-const summary: PropertySummary = {
-  as_of: MOCK_AS_OF,
-  filters: { from: "2026-09-18", to: "2026-12-17", basis: "move_out_date" },
-  tiles: { in_progress: 14, late: 9, late_pct: 0.31, at_risk: 4, avg_slip_days: 2.8, avg_slip_prev_range: 2.2, n_completed: 128, late_prev_range: 6, at_risk_prev_range: 5, in_progress_last_week: 12,
-    trend: [
-      { week: "2026-10-26", avg_slip_days: 2.0, late: 5, at_risk: 6, in_progress: 10 },
-      { week: "2026-11-02", avg_slip_days: 2.3, late: 6, at_risk: 5, in_progress: 11 },
-      { week: "2026-11-09", avg_slip_days: 2.1, late: 6, at_risk: 7, in_progress: 9 },
-      { week: "2026-11-16", avg_slip_days: 2.5, late: 7, at_risk: 6, in_progress: 12 },
-      { week: "2026-11-23", avg_slip_days: 2.6, late: 8, at_risk: 5, in_progress: 13 },
-      { week: "2026-11-30", avg_slip_days: 2.4, late: 8, at_risk: 5, in_progress: 12 },
-      { week: "2026-12-07", avg_slip_days: 2.8, late: 9, at_risk: 4, in_progress: 14 },
-    ],
+type Tiles = PropertySummary["tiles"];
+type Lost = PropertySummary["days_lost_by_component"];
+
+/**
+ * Tiles and days lost for each range preset. 90 days is the Figma flow. The others follow what the engine returns on the
+ * generated demo data: a turn takes about 3 weeks, so a week or two by move-out has no late or completed turns yet.
+ * In progress, late and at risk equal the open turns the turns endpoint lists for the same range (in progress = late +
+ * at risk + on track), so the Turns tab counts and the table rows agree.
+ */
+const BY_RANGE: Record<MockRange["days"], { tiles: Omit<Tiles, "trend">; lost: Lost }> = {
+  7: {
+    tiles: { in_progress: 1, late: 0, late_pct: 0, at_risk: 0, avg_slip_days: null, avg_slip_prev_range: null, n_completed: 0, late_prev_range: 0, at_risk_prev_range: 1, in_progress_last_week: 3 },
+    lost: [{ component: "overrun", days: 1.5 }, { component: "late_start", days: 1 }, { component: "late_assignment", days: 0.5 }],
   },
-  days_lost_by_component: [
-    { component: "overrun", days: 41 },
-    { component: "late_start", days: 19 },
-    { component: "late_assignment", days: 9 },
-  ],
-  late_per_week: [
-    { week: "2026-10-26", late: 1 },
-    { week: "2026-11-02", late: 2 },
-    { week: "2026-11-09", late: 1 },
-    { week: "2026-11-16", late: 3 },
-    { week: "2026-11-23", late: 4 },
-    { week: "2026-11-30", late: 3 },
-  ],
-  neighborhoods: NEIGHBORHOODS,
-  insights: [
-    {
-      id: "ins-1",
-      kind: "neighborhood_component",
-      text: "Flooring overruns cost Lakeside 24 days",
-      detail: "That is 2.1x the other neighborhoods. Summit Floors holds 3 of the 5 affected turns.",
-      value: 2.1,
-      link: "/properties/BUCK01/turns?neighborhood=Lakeside&component=overrun&step=Flooring",
-    },
-    {
-      id: "ins-2",
-      kind: "resource_step",
-      text: "Summit Floors waits 3.2 days to start flooring",
-      detail: "That is 3.2x the step median of 1.0 days, across 18 jobs this quarter.",
-      value: 3.2,
-      link: "/properties/BUCK01/resources?step=Flooring",
-    },
-  ],
-  days_lost_by_month: [
-    { month: "2026-07", days: 18, late: 6, top_component: "late_start" },
-    { month: "2026-08", days: 26, late: 9, top_component: "overrun" },
-    { month: "2026-09", days: 31, late: 11, top_component: "overrun" },
-    { month: "2026-10", days: 29, late: 10, top_component: "overrun" },
-    { month: "2026-11", days: 24, late: 8, top_component: "overrun" },
-    { month: "2026-12", days: 14, late: 5, top_component: "late_start" },
-  ],
+  14: {
+    tiles: { in_progress: 6, late: 0, late_pct: 0, at_risk: 3, avg_slip_days: null, avg_slip_prev_range: null, n_completed: 1, late_prev_range: 2, at_risk_prev_range: 2, in_progress_last_week: 7 },
+    lost: [{ component: "overrun", days: 4 }, { component: "late_start", days: 3 }, { component: "late_assignment", days: 2 }],
+  },
+  30: {
+    tiles: { in_progress: 16, late: 9, late_pct: 0.24, at_risk: 4, avg_slip_days: 3.1, avg_slip_prev_range: 2.6, n_completed: 9, late_prev_range: 7, at_risk_prev_range: 4, in_progress_last_week: 12 },
+    lost: [{ component: "overrun", days: 17 }, { component: "late_start", days: 8 }, { component: "late_assignment", days: 4 }],
+  },
+  90: {
+    tiles: { in_progress: 16, late: 9, late_pct: 0.31, at_risk: 4, avg_slip_days: 2.8, avg_slip_prev_range: 2.2, n_completed: 128, late_prev_range: 6, at_risk_prev_range: 5, in_progress_last_week: 12 },
+    lost: [{ component: "overrun", days: 41 }, { component: "late_start", days: 19 }, { component: "late_assignment", days: 9 }],
+  },
+  180: {
+    tiles: { in_progress: 16, late: 9, late_pct: 0.27, at_risk: 4, avg_slip_days: 2.5, avg_slip_prev_range: 2.9, n_completed: 246, late_prev_range: 21, at_risk_prev_range: 6, in_progress_last_week: 12 },
+    lost: [{ component: "overrun", days: 84 }, { component: "late_start", days: 40 }, { component: "late_assignment", days: 19 }],
+  },
 };
+
+/** Weekly trend shape, Mondays from 20 Jul to 14 Dec. Each range takes its own weeks and is scaled to end on its tiles. */
+const TREND_SHAPE = [
+  [1.8, 4, 5, 9], [1.9, 5, 5, 10], [2.1, 5, 4, 10], [2.0, 4, 6, 11], [2.2, 6, 5, 11], [2.4, 6, 6, 12], [2.6, 7, 5, 12],
+  [2.9, 8, 6, 13], [3.1, 9, 7, 13], [3.0, 8, 6, 12], [2.8, 7, 6, 12], [2.5, 6, 5, 11], [2.3, 6, 5, 10], [2.2, 5, 6, 10],
+  [2.0, 5, 6, 10], [2.3, 6, 5, 11], [2.1, 6, 7, 9], [2.5, 7, 6, 12], [2.6, 8, 5, 13], [2.4, 8, 5, 12], [2.8, 9, 4, 14],
+  [2.7, 9, 4, 14],
+].map(([slip, late, risk, prog], i) => ({ week: dayjs("2026-07-20").add(i * 7, "day").format("YYYY-MM-DD"), slip, late, risk, prog }));
+
+const LATE_PER_WEEK = [
+  { week: "2026-10-26", late: 1 },
+  { week: "2026-11-02", late: 2 },
+  { week: "2026-11-09", late: 1 },
+  { week: "2026-11-16", late: 3 },
+  { week: "2026-11-23", late: 4 },
+  { week: "2026-11-30", late: 3 },
+];
+
+/** Own days lost by month of move-out, before they are fitted to the range. */
+const MONTHS: NonNullable<PropertySummary["days_lost_by_month"]> = [
+  { month: "2026-06", days: 15, late: 5, top_component: "late_start" },
+  { month: "2026-07", days: 18, late: 6, top_component: "late_start" },
+  { month: "2026-08", days: 26, late: 9, top_component: "overrun" },
+  { month: "2026-09", days: 31, late: 11, top_component: "overrun" },
+  { month: "2026-10", days: 29, late: 10, top_component: "overrun" },
+  { month: "2026-11", days: 24, late: 8, top_component: "overrun" },
+  { month: "2026-12", days: 14, late: 5, top_component: "late_start" },
+];
+
+const INSIGHTS: PropertySummary["insights"] = [
+  {
+    id: "ins-1",
+    kind: "neighborhood_component",
+    text: "Flooring overruns cost Lakeside 24 days",
+    detail: "That is 2.1x the other neighborhoods. Summit Floors holds 3 of the 5 affected turns.",
+    value: 2.1,
+    link: "/properties/BUCK01/turns?neighborhood=Lakeside&component=overrun&step=Flooring",
+  },
+  {
+    id: "ins-2",
+    kind: "resource_step",
+    text: "Summit Floors waits 3.2 days to start flooring",
+    detail: "That is 3.2x the step median of 1.0 days, across 18 jobs this quarter.",
+    value: 3.2,
+    link: "/properties/BUCK01/resources?step=Flooring",
+  },
+];
+
+const scaleTo = (values: number[], last: number | null) => {
+  const base = values[values.length - 1];
+  return values.map((v) => (last == null ? null : base ? Math.round((v * last) / base * 10) / 10 : 0));
+};
+
+function summaryFor(r: MockRange): PropertySummary {
+  const { tiles, lost } = BY_RANGE[r.days];
+  const firstWeek = dayjs(r.from).subtract((dayjs(r.from).day() + 6) % 7, "day").format("YYYY-MM-DD");
+  const weeks = TREND_SHAPE.filter((w) => w.week >= firstWeek && w.week <= r.to);
+  const slip = scaleTo(weeks.map((w) => w.slip), tiles.avg_slip_days);
+  const late = scaleTo(weeks.map((w) => w.late), tiles.late);
+  const risk = scaleTo(weeks.map((w) => w.risk), tiles.at_risk);
+  const prog = scaleTo(weeks.map((w) => w.prog), tiles.in_progress);
+  // Months the range touches, scaled so the bars add up to the same days lost as "Where the days go".
+  const months = MONTHS.filter((m) => m.month >= r.from.slice(0, 7) && m.month <= r.to.slice(0, 7));
+  const total = lost.reduce((s, c) => s + c.days, 0);
+  const raw = months.reduce((s, m) => s + m.days, 0);
+  const k = raw > 0 ? total / raw : 0;
+  return {
+    as_of: MOCK_AS_OF,
+    filters: { from: r.from, to: r.to, basis: "move_out_date" },
+    tiles: {
+      ...tiles,
+      trend: weeks.map((w, i) => ({ week: w.week, avg_slip_days: slip[i], late: Math.round(late[i] ?? 0), at_risk: Math.round(risk[i] ?? 0), in_progress: Math.round(prog[i] ?? 0) })),
+    },
+    days_lost_by_component: lost,
+    late_per_week: LATE_PER_WEEK.filter((w) => w.week >= firstWeek && w.week <= r.to),
+    neighborhoods: NEIGHBORHOODS,
+    // Insights need at least 5 turns behind them (TRD 11.2), which a month or less by move-out does not give.
+    insights: r.days >= 90 ? INSIGHTS : [],
+    days_lost_by_month: months.map((m) => ({ ...m, days: half(m.days * k), late: Math.round(m.late * Math.min(1, k)) })),
+  };
+}
 
 function requireProperty(code: string) {
   if (!PROPERTIES.some((p) => p.property_code === code)) throw new MockHttpError(404, `Unknown property ${code}`, "NotFound");
@@ -199,6 +257,7 @@ export const handlers: MockHandler[] = [
     path: "/properties/:code/summary",
     handle: ({ params, query }) => {
       requireProperty(params.code);
+      const summary = summaryFor(mockRange(query));
       const hoods = asList(query.neighborhood);
       if (!hoods.length) return summary;
       return { ...summary, neighborhoods: summary.neighborhoods.filter((n) => hoods.includes(n.name)) };
@@ -214,8 +273,9 @@ export const handlers: MockHandler[] = [
       const component = query.component ? String(query.component) : null;
       const resource = query.resource_id ? String(query.resource_id) : null;
       if (resource && !RESOURCE_TURNS[resource]) throw new MockHttpError(404, `Unknown resource ${resource}`, "NotFound");
+      const range = mockRange(query);
       let rows = [...TURNS, ...CALENDAR_TURNS].filter(
-        (r) => (!hoods.length || hoods.includes(r.neighborhood_name)) && (!statuses.length || statuses.includes(r.status)) && (!component || r.primary_cause === component) &&
+        (r) => r.move_out_date >= range.from && r.move_out_date <= range.to && (!hoods.length || hoods.includes(r.neighborhood_name)) && (!statuses.length || statuses.includes(r.status)) && (!component || r.primary_cause === component) &&
           (!resource || RESOURCE_TURNS[resource].includes(r.unit_code)),
       );
       const sort = String(query.sort ?? "slip_desc");

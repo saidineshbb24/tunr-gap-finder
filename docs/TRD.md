@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Version | 1.1 (proposed; 1.0 stays the agreed version until one teammate approves) |
+| Version | 1.2 (proposed; 1.0 stays the agreed version until one teammate approves) |
 | Status | Agreed after grilling 0.4. **Frozen:** §8, §9, the Core endpoints in §10 (properties, summary, turns, turn detail, resources, override) and `GLOSSARY.md`. Optional sections (§12) change with a 1.x bump and a decision row. All decisions D1 to D36 are `Agreed` (see README, "Versioning the TRD") |
 | Date | 2026-12-17 |
 | Build window | Thu 17 Dec 10:00 to Fri 18 Dec 10:00. Demo Fri 10:30 |
@@ -512,7 +512,7 @@ Property dashboard (S1) ──► Neighborhood view (S2) ──► Turn detail (
 An "Ask" button (O4b) sits in the top bar on every screen and opens the assistant in a side panel.
 - **Top filter bar**, one row, present on S1, S2, S4 and S5:
   - property switcher
-  - date range on **move-out date** (default: last 365 days to the data date; presets 90, 180, 365 days). Every widget uses this one basis and says so in its subtitle (F23)
+  - date range on **move-out date** (default: last 3 months to the data date; presets last week, last 2 weeks, last month, last 3 months, last 6 months, both ends inclusive). Every widget uses this one basis and says so in its subtitle (F23). Deltas name the equal range before it ("vs previous 3 months") and show its dates on hover (D46)
   - neighborhood (multi-select)
   - step (multi-select)
 - Filters live in the URL, so a view can be shared, and they survive drill-down and back.
@@ -829,6 +829,7 @@ Version rules are in the README, "Versioning the TRD".
 | 0.4 | 2026-12-17 | Demo uses one property, Buckley (A4); O2 portfolio view cut for it and the cross-property assistant question made conditional (§12, §12.2); ML target set at snapshot day 10: MAE ≤ 4 days and ≥ 30% better than the naive guess (O6, §13); generator timing target for 1 property (§14). Calibration choices recorded in D32 | D30, D31, D32 |
 | 1.0 | 2026-12-17 | Agreed after grilling 0.4. One-property demo confirmed; S4 Offer acceptance column; Example 3 kept as a test fixture and the demo turn chosen from generated data by a fixed rule; buffers and flags dropped (F10, F13 not applicable); ML target at day 10 confirmed as a stretch; D32 accepted and the slowdown worded Aug to Oct; all decisions Agreed; freeze scope set | D33 to D36 |
 | 1.1 | 2026-12-17 | Proposed. Writes the engine's departures into the TRD after the real work orders were seen: every work order type is its own step, in a varying order, one after another (A5, §8.1, glossary); step map follows the real work order names, with Pre and Final Move Out Inspection kept out of the turn (§6.3); Final QA finishes only on a completed walk, with the retry prediction (§8.1, §9); the plan allowance, slip minus allowance, and the backtest target of 4 (§8.2, §9, §10 turn detail, §13); insight floor (§11.2); generator follows the real work orders (§13); Offer acceptance shows the rate only, without days to accept (§10, §11.5, D44). A primary cause or root step is named only above 2 hours of working time (§8.2, D43). Touches the frozen §8, §9, §10 and the glossary | D37 to D44 |
+| 1.2 | 2026-12-17 | Proposed. Range presets become last week, 2 weeks, month, 3 months and 6 months, default 3 months (§11.1); the "Days lost per month" chart follows the range; tile deltas name the previous range | D46 |
 
 ## 22. Review items and where they landed
 Two reviews: of 0.1 (E, A, C items) and of 0.2 (F items). Status: **Applied** in this version, **Pending** (needs the 0.2 text or a team call).

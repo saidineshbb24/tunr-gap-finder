@@ -1,7 +1,9 @@
+import dayjs from "dayjs";
 import type { ReactNode } from "react";
 import { cx } from "@/components/ui/cx";
 import { Sparkline } from "@/components/ui/Sparkline";
 import { useCountUp } from "@/hooks/useCountUp";
+import { type Filters, RANGE_LABEL } from "@/hooks/useFilters";
 import type { TurnStatus } from "@/types/common.type";
 import type { SummaryTiles } from "@/types/property.type";
 import { formatPct } from "@/utils/format";
@@ -33,9 +35,15 @@ function priorWords(days: number | null): string {
   return "on plan";
 }
 
-function Delta({ text, tone }: { text: string; tone: DeltaTone }) {
-  return <span className={cx("whitespace-nowrap rounded-full px-[7px] py-0.5 text-[11px] font-semibold", DELTA[tone])}>{text}</span>;
+function Delta({ text, tone, title }: { text: string; tone: DeltaTone; title?: string }) {
+  return (
+    <span title={title} className={cx("whitespace-nowrap rounded-full px-[7px] py-0.5 text-[11px] font-semibold", DELTA[tone])}>
+      {text}
+    </span>
+  );
 }
+
+const span = (from: string, to: string) => `${dayjs(from).format("D MMM")} – ${dayjs(to).format("D MMM YYYY")}`;
 
 /** Up is bad for late and at-risk counts, so it gets the red chip. */
 function countDelta(now: number, before: number | undefined): { text: string; tone: DeltaTone } | null {
@@ -94,16 +102,19 @@ function Tile({
 export function KpiRow({
   tiles,
   latePerWeek,
-  range,
+  filters,
   onPickStatus,
   onPickInProgress,
 }: {
   tiles: SummaryTiles;
   latePerWeek: { week: string; late: number }[];
-  range: number;
+  filters: Filters;
   onPickStatus: (s: TurnStatus) => void;
   onPickInProgress: () => void;
 }) {
+  const label = RANGE_LABEL[filters.range];
+  // Every delta compares the range on screen with the equal range just before it; the chip's tooltip says which dates.
+  const vs = `vs ${label.previous.toLowerCase()} (${span(filters.prevFrom, filters.prevTo)})`;
   const enoughForSlip = tiles.avg_slip_days != null && tiles.n_completed >= 5;
   const slipDelta = enoughForSlip && tiles.avg_slip_prev_range != null ? tiles.avg_slip_days! - tiles.avg_slip_prev_range : null;
   const late = countDelta(tiles.late, tiles.late_prev_range);
@@ -120,17 +131,17 @@ export function KpiRow({
         label="Average slip"
         value={enoughForSlip ? <CountUp value={slipWords(tiles.avg_slip_days!).value} decimals={1} /> : "-"}
         unit={enoughForSlip ? slipWords(tiles.avg_slip_days!).unit : undefined}
-        title={`${tiles.n_completed} completed turns`}
-        delta={slipDelta != null && <Delta tone={slipDelta > 0 ? "bad" : slipDelta < 0 ? "good" : "neutral"} text={`${slipDelta >= 0 ? "↑" : "↓"} ${Math.abs(slipDelta).toFixed(1)}`} />}
+        title={`${tiles.n_completed} completed turns that moved out ${span(filters.from, filters.to)}`}
+        delta={slipDelta != null && <Delta title={`${slipDelta >= 0 ? "+" : "-"}${Math.abs(slipDelta).toFixed(1)} days ${vs}`} tone={slipDelta > 0 ? "bad" : slipDelta < 0 ? "good" : "neutral"} text={`${slipDelta >= 0 ? "↑" : "↓"} ${Math.abs(slipDelta).toFixed(1)}`} />}
         trend={trend.map((t) => t.avg_slip_days)}
         meta={
           enoughForSlip ? (
             <>
-              <span>Prior {range} days:</span>
+              <span>vs {label.previous.toLowerCase()}:</span>
               <span className="font-semibold text-ink">{priorWords(tiles.avg_slip_prev_range)}</span>
             </>
           ) : (
-            <span>Not enough data</span>
+            <span>Not enough completed turns in {label.current.toLowerCase()}</span>
           )
         }
       />
@@ -138,16 +149,16 @@ export function KpiRow({
         order={1}
         label="Late turns"
         value={<CountUp value={tiles.late} />}
-        delta={late && <Delta {...late} />}
+        delta={late && <Delta {...late} title={`${tiles.late_prev_range} late ${vs}`} />}
         onClick={() => onPickStatus("late")}
         trend={lateTrend}
-        meta={<span>{tiles.late_pct == null ? "No turns in range" : `${formatPct(tiles.late_pct)} of turns in range`}</span>}
+        meta={<span>{tiles.late_pct == null ? "No turns in range" : `${formatPct(tiles.late_pct)} of turns moved out in ${label.current.toLowerCase()}`}</span>}
       />
       <Tile
         order={2}
         label="At-risk turns"
         value={<CountUp value={tiles.at_risk} />}
-        delta={risk && <Delta {...risk} />}
+        delta={risk && <Delta {...risk} title={`${tiles.at_risk_prev_range} at risk ${vs}`} />}
         onClick={() => onPickStatus("at_risk")}
         trend={trend.map((t) => t.at_risk)}
         meta={<span>Predicted ≥ 1 day late</span>}

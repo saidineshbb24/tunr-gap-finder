@@ -5,7 +5,7 @@ import { useMoney } from "@/api/money";
 import { usePropertySummary, usePropertyTurns, useProperties } from "@/api/property";
 import { DashboardSkeleton } from "@/components/loading/DashboardSkeleton";
 import { ErrorState } from "@/components/ui/States";
-import { useFilterSearch, useFilters } from "@/hooks/useFilters";
+import { RANGE_LABEL, useFilterSearch, useFilters } from "@/hooks/useFilters";
 import type { Component, TurnStatus } from "@/types/common.type";
 import { ActionTable, type ActionTab, PAGE_SIZE, TAB_STATUS } from "./property-dashboard/ActionTable";
 import { DaysLostPerMonth } from "./property-dashboard/DaysLostPerMonth";
@@ -28,7 +28,6 @@ export default function PropertyDashboard() {
   const keep = useFilterSearch();
   const tableRef = useRef<HTMLElement>(null);
   const [tab, setTab] = useState<ActionTab>("all");
-  const [search, setSearch] = useState("");
   const [params, setParams] = useSearchParams();
   // Component comes from the URL so insight links ("?component=overrun") land on the filtered table.
   const urlComponent = params.get("component");
@@ -85,24 +84,23 @@ export default function PropertyDashboard() {
       <WelcomeBanner
         propertyName={propertyName}
         tiles={s.tiles}
-        daysLostByComponent={s.days_lost_by_component}
         range={filters.range}
         lateSlipDays={money.data?.late_slip_days}
         rentPerDay={money.data?.rent_per_day}
         needAction={needAction.data?.pagination.total}
         needActionFailed={needAction.isError && !needAction.data}
-        onReviewAtRisk={() => navigate(`/turns${keep ? `${keep}&` : "?"}status=attention`)}
+        onViewAttention={() => navigate(`/turns${keep ? `${keep}&` : "?"}status=attention`)}
       />
-      <FilterRow neighborhoodNames={allNeighborhoods} search={search} onSearch={setSearch} />
+      <FilterRow neighborhoodNames={allNeighborhoods} />
       <KpiRow
         tiles={s.tiles}
         latePerWeek={s.late_per_week}
-        range={filters.range}
+        filters={filters}
         onPickStatus={(st: TurnStatus) => showTable(st === "late" ? "late" : "at_risk")}
         onPickInProgress={() => showTable("all")}
       />
       <div className="flex w-full flex-col items-stretch gap-4 xl:flex-row">
-        <DaysLostPerMonth months={s.days_lost_by_month ?? []} />
+        <DaysLostPerMonth months={s.days_lost_by_month ?? []} rangeLabel={RANGE_LABEL[filters.range].current} />
         <WhereDaysGo items={s.days_lost_by_component} insight={s.insights[0]} onPick={(c) => showTable("all", c)} />
         <MoveInCalendar filters={filters} />
       </div>
@@ -113,7 +111,6 @@ export default function PropertyDashboard() {
         tab={tab}
         onTab={setTab}
         counts={{ late: s.tiles.late, at_risk: s.tiles.at_risk }}
-        search={search}
         component={component}
         onClearComponent={() => setComponent(null)}
         resourceId={resourceId}

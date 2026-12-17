@@ -1,5 +1,6 @@
 import moneyWhite from "@/assets/money/money-circle-white.svg";
 import { Icon, IconCircle } from "@/components/ui/IconCircle";
+import { RANGE_LABEL, type RangePreset } from "@/hooks/useFilters";
 import { formatMoney } from "@/utils/format";
 import { RentSetting } from "./RentSetting";
 
@@ -22,7 +23,7 @@ export function MoneyHero({
   rent,
   onRent,
 }: {
-  range: number;
+  range: RangePreset;
   lateSlipDays: number;
   lateTurns: number | null;
   rent: number;
@@ -35,7 +36,7 @@ export function MoneyHero({
           <IconCircle size={36} variant="gradient">
             <Icon src={moneyWhite} size={18} />
           </IconCircle>
-          <span className="text-[15px] font-medium text-muted">Rent lost to slip · last {range} days</span>
+          <span className="text-[15px] font-medium text-muted">Rent lost to slip · {RANGE_LABEL[range].current.toLowerCase()}</span>
         </div>
         <p className="bg-gradient-to-r from-primary-700 to-primary-300 bg-clip-text text-[80px] font-semibold leading-[88px] tracking-[-2px] text-transparent" aria-live="polite">
           {formatMoney(lateSlipDays * rent)}

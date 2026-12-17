@@ -1,6 +1,7 @@
 import { ConfigProvider, Dropdown, Table, type TableColumnsType } from "antd";
 import { type Ref, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
+import searchIcon from "@/assets/icons/search.svg";
 import { usePropertyTurns } from "@/api/property";
 import { useAsk } from "@/components/assistant/AskContext";
 import { Card, CardHeader } from "@/components/ui/Card";
@@ -93,7 +94,6 @@ interface Props {
   onTab: (t: ActionTab) => void;
   /** Fallback total before the list loads. */
   counts?: { late: number; at_risk: number };
-  search: string;
   /** Primary cause picked on "Where the days go" (TRD 11.2: click a bar filters by that component). */
   component: Component | null;
   onClearComponent: () => void;
@@ -106,9 +106,11 @@ interface Props {
 }
 
 /** Open turns that are late or at risk (TRD 11.2 action table, F5). Row click opens the turn detail. */
-export function ActionTable({ filters, tab, onTab, counts, search, component, onClearComponent, resourceId, onClearResource, scope = "action", className, ref }: Props & { ref?: Ref<HTMLElement> }) {
+export function ActionTable({ filters, tab, onTab, counts, component, onClearComponent, resourceId, onClearResource, scope = "action", className, ref }: Props & { ref?: Ref<HTMLElement> }) {
   const [page, setPage] = useState(1);
   const [expanded, setExpanded] = useState(false);
+  // Search narrows only this table, so it lives in the table header.
+  const [search, setSearch] = useState("");
   const navigate = useNavigate();
   const keep = useFilterSearch();
   const { reset } = useFilters();
@@ -210,8 +212,9 @@ export function ActionTable({ filters, tab, onTab, counts, search, component, on
         className="pb-3 pl-3 pr-2"
         title={active ? "Active turns" : "Turns that need action"}
         subtitle={
-          (component || resourceId) && !search.trim() ? (
+          (component || resourceId || (active && tab === "attention")) && !search.trim() ? (
             <span className="inline-flex flex-wrap items-center gap-2">
+              {active && tab === "attention" && <FilterTag label="Needs attention: late and at risk" onClear={() => onTab("all")} />}
               {component && <FilterTag label={`Primary cause: ${COMPONENT_LABEL[component]}`} onClear={onClearComponent} />}
               {resourceId && <FilterTag label={`Resource: ${resourceId}`} onClear={onClearResource} />}
             </span>
@@ -220,10 +223,10 @@ export function ActionTable({ filters, tab, onTab, counts, search, component, on
           )
         }
         right={
-          !active && (
-            <span className="flex flex-wrap items-center justify-end gap-2">
-              {/* Frame 04 tabs. Only the active tab shows a count: it is this table's own total (open turns), which can differ
-                  from the KPI tiles, where late also counts finished turns. The Turns screen has its own tabs in its header. */}
+          <span className="flex flex-wrap items-center justify-end gap-2">
+            {/* Frame 04 tabs. Only the active tab shows a count: it is this table's own total (open turns), which can differ
+                from the KPI tiles, where late also counts finished turns. The Turns screen has its own tabs in its header. */}
+            {!active && (
               <SegmentedTabs<ActionTab>
                 ariaLabel="Show turns by status"
                 value={tab}
@@ -233,16 +236,28 @@ export function ActionTable({ filters, tab, onTab, counts, search, component, on
                   label: `${k === "all" ? "All" : STATUS_LABEL[k]}${k === tab && q.data ? ` ${q.data.pagination.total}` : ""}`,
                 }))}
               />
-              {!filtered && total > PREVIEW_ROWS && (
-                <button type="button" onClick={() => setExpanded((e) => !e)} className="inline-flex cursor-pointer items-center gap-2 rounded-full px-3 py-2 text-sm font-medium text-ink-2 hover:bg-well focus-visible:outline-2 focus-visible:outline-primary">
-                  {expanded ? "Show fewer" : `View all ${total}`}
-                  <span aria-hidden className={cx("transition-transform", expanded && "-rotate-90")}>
-                    →
-                  </span>
-                </button>
-              )}
-            </span>
-          )
+            )}
+            {/* Search narrows only this table, so it lives in the table header. */}
+            <label className="flex h-10 w-[280px] items-center gap-2 rounded-full border border-line bg-surface px-3.5 focus-within:border-primary-300">
+              <Icon src={searchIcon} size={16} className="icon-mono" />
+              <input
+                type="search"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                placeholder="Search unit, turn or resource"
+                aria-label="Search unit, turn or resource"
+                className="min-w-0 flex-1 bg-transparent text-[13px] text-ink outline-none placeholder:text-subtle"
+              />
+            </label>
+            {!active && !filtered && total > PREVIEW_ROWS && (
+              <button type="button" onClick={() => setExpanded((e) => !e)} className="inline-flex cursor-pointer items-center gap-2 rounded-full px-3 py-2 text-sm font-medium text-ink-2 hover:bg-well focus-visible:outline-2 focus-visible:outline-primary">
+                {expanded ? "Show fewer" : `View all ${total}`}
+                <span aria-hidden className={cx("transition-transform", expanded && "-rotate-90")}>
+                  →
+                </span>
+              </button>
+            )}
+          </span>
         }
       />
       {q.error ? (
