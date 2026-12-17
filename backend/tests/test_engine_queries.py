@@ -240,9 +240,14 @@ def test_causes_for_a_turn_in_progress_include_the_open_steps_days_so_far(model)
 @needs_data
 def test_an_override_shows_the_managers_plan_beside_the_original_and_changes_neither_slip_nor_status(fresh):
     model = fresh
-    tid = next(t for t, f in model.forecasts.items() if f.state == "in_progress")
+
+    def open_step(t):  # an unfinished step other than Final QA, or None
+        return next((s["step"] for s in model.turn_detail(t)["steps"] if s["state"] != "completed" and s["step"] != "Final QA"), None)
+
+    # The first in-progress turn with such a step: a turn whose only open step is Final QA cannot test this.
+    tid = next(t for t, f in model.forecasts.items() if f.state == "in_progress" and open_step(t))
     before = model.turn_detail(tid)
-    step = next(s for s in before["steps"] if s["state"] != "completed" and s["step"] != "Final QA")["step"]
+    step = open_step(tid)
     new = model.as_of + timedelta(days=9)
     after = model.set_override(tid, step, new, "Vendor confirmed new date", model.as_of)
     got = next(s for s in after["steps"] if s["step"] == step)

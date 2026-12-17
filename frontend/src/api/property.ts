@@ -13,6 +13,7 @@ export const usePropertySummary = (f: Filters) =>
   useQuery({
     queryKey: ["summary", f.property, f.from, f.to, f.neighborhoods, f.steps],
     queryFn: () => apiRequest<PropertySummary>(`/properties/${f.property}/summary`, { params: commonParams(f) }),
+    enabled: f.ready,
     placeholderData: keepPreviousData,
   });
 
@@ -33,5 +34,6 @@ export const usePropertyTurns = (f: Filters, q: TurnQuery) =>
       apiRequestPaged<TurnsResponse>(`/properties/${f.property}/turns`, {
         params: { ...commonParams(f), status: q.status, component: q.component, resource_id: q.resourceId, open_only: q.openOnly, sort: q.sort ?? "slip_desc", page: q.page ?? 1, size: q.size ?? 20 },
       }),
+    enabled: f.ready,
     placeholderData: keepPreviousData,
   });

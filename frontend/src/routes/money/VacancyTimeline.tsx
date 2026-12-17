@@ -1,5 +1,3 @@
-import checkCircle from "@/assets/money/checkbox-circle.svg";
-import { Icon, IconCircle } from "@/components/ui/IconCircle";
 import type { MoneyResponse } from "@/types/money.type";
 
 /**
@@ -18,7 +16,7 @@ export function VacancyTimeline({ vacancy, propertyName }: { vacancy: NonNullabl
     <section className="flex min-w-0 flex-1 flex-col gap-5 self-stretch rounded-3xl bg-white px-6 py-[22px] shadow-card">
       <div className="flex flex-col gap-1">
         <h2 className="text-xl font-semibold text-ink">The turn is {headline} of the time a home stands empty</h2>
-        <p className="text-[13px] text-muted">Average {propertyName} turn, from the KPI report</p>
+        <p className="text-[13px] text-muted">Average {propertyName} turn</p>
       </div>
 
       <div className="flex w-full gap-1">
@@ -49,12 +47,6 @@ export function VacancyTimeline({ vacancy, propertyName }: { vacancy: NonNullabl
         </div>
       </div>
 
-      <div className="flex w-full items-center gap-3 rounded-2xl bg-[#eff6ff] px-3.5 py-3">
-        <IconCircle size={32} variant="white">
-          <Icon src={checkCircle} size={16} />
-        </IconCircle>
-        <p className="min-w-0 flex-1 text-[13px] font-medium leading-[18px] text-[#1e3a8a]">Tracking the second half needs the Yardi move-in date. It is on the roadmap (C29).</p>
-      </div>
     </section>
   );
 }

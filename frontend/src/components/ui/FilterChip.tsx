@@ -13,24 +13,32 @@ interface Props<V extends string> {
 
 /** Filter pill with a multi-select dropdown. Shows "All N" when nothing is picked (TRD 11.1). */
 export function FilterChip<V extends string>({ icon, label, options, value, onChange }: Props<V>) {
-  const summary = value.length === 0 || value.length === options.length ? `All ${options.length}` : value.length === 1 ? value[0] : `${value.length} of ${options.length}`;
-  const toggle = (v: V) => onChange(value.includes(v) ? value.filter((x) => x !== v) : [...value, v]);
+  // Empty means all (the URL stays clean), but the list must show it: every box ticked, not every box empty.
+  const all = value.length === 0 || value.length === options.length;
+  const picked = (v: V) => all || value.includes(v);
+  const summary = all ? `All ${options.length}` : value.length === 1 ? value[0] : `${value.length} of ${options.length}`;
+  const toggle = (v: V) => {
+    const current = all ? options : value;
+    const next = current.includes(v) ? current.filter((x) => x !== v) : [...current, v];
+    if (next.length === 0) return; // at least one stays picked; "All" is the way back to everything
+    onChange(next.length === options.length ? [] : next);
+  };
   return (
     <Dropdown
       trigger={["click"]}
       popupRender={() => (
         <div className="flex min-w-48 flex-col gap-1 rounded-2xl border border-line-soft bg-white p-2 shadow-pop">
+          <label className="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-1.5 text-[13px] font-semibold text-ink hover:bg-well">
+            <Checkbox checked={all} indeterminate={!all && value.length > 0} onChange={() => onChange([])} />
+            All {label.toLowerCase()}s
+          </label>
+          <div className="mx-2 border-t border-line-soft" />
           {options.map((o) => (
             <label key={o} className="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-1.5 text-[13px] text-ink-2 hover:bg-well">
-              <Checkbox checked={value.includes(o)} onChange={() => toggle(o)} />
+              <Checkbox checked={picked(o)} onChange={() => toggle(o)} />
               {o}
             </label>
           ))}
-          {value.length > 0 && (
-            <button type="button" onClick={() => onChange([])} className="mt-1 cursor-pointer rounded-lg px-2 py-1.5 text-left text-[13px] font-medium text-primary hover:bg-well">
-              Show all
-            </button>
-          )}
         </div>
       )}
     >

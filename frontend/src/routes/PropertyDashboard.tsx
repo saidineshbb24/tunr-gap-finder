@@ -2,13 +2,13 @@
 import { useEffect, useRef, useState } from "react";
 import { useLocation, useSearchParams } from "react-router-dom";
 import { useMoney } from "@/api/money";
-import { useProperties, usePropertySummary } from "@/api/property";
+import { usePropertySummary, usePropertyTurns, useProperties } from "@/api/property";
 import { DashboardSkeleton } from "@/components/loading/DashboardSkeleton";
 import { AmbientBackdrop } from "@/components/layout/AmbientBackdrop";
 import { ErrorState } from "@/components/ui/States";
 import { useFilters } from "@/hooks/useFilters";
 import type { Component, TurnStatus } from "@/types/common.type";
-import { ActionTable, type ActionTab } from "./property-dashboard/ActionTable";
+import { ActionTable, type ActionTab, PAGE_SIZE, TAB_STATUS } from "./property-dashboard/ActionTable";
 import { DaysLostPerMonth } from "./property-dashboard/DaysLostPerMonth";
 import { FilterRow } from "./property-dashboard/FilterRow";
 import { KpiRow } from "./property-dashboard/KpiRow";
@@ -22,6 +22,8 @@ export default function PropertyDashboard() {
   const summary = usePropertySummary(filters);
   // Shares its cache with the Money screen. If it fails, the banner leaves the money figure out.
   const money = useMoney(filters);
+  // The same query (and cache entry) as the action table's first page with no tab or filter, so no extra request.
+  const needAction = usePropertyTurns(filters, { status: TAB_STATUS.all, openOnly: true, sort: "slip_desc", page: 1, size: PAGE_SIZE });
   const { hash } = useLocation();
   const tableRef = useRef<HTMLElement>(null);
   const [tab, setTab] = useState<ActionTab>("all");
@@ -65,7 +67,10 @@ export default function PropertyDashboard() {
     tableRef.current?.scrollIntoView({ behavior: "smooth" });
   };
 
-  if (summary.isLoading)
+  // /properties gives the data date every range ends on; without it nothing else can load.
+  if (properties.error) return <ErrorState error={properties.error} onRetry={() => properties.refetch()} />;
+  // isPending, not isLoading: the summary waits (disabled) until the data date is known, and must show the skeleton meanwhile.
+  if (!filters.ready || summary.isPending)
     return (
       <>
         <AmbientBackdrop />
@@ -88,9 +93,12 @@ export default function PropertyDashboard() {
         range={filters.range}
         lateSlipDays={money.data?.late_slip_days}
         rentPerDay={money.data?.rent_per_day}
+        needAction={needAction.data?.pagination.total}
+        needActionFailed={needAction.isError && !needAction.data}
         onReviewAtRisk={() => showTable("at_risk")}
       />
       <FilterRow neighborhoodNames={allNeighborhoods} search={search} onSearch={setSearch} />
+      <div className="w-full animate-rise motion-reduce:animate-none">
       <KpiRow
         tiles={s.tiles}
         latePerWeek={s.late_per_week}
@@ -98,14 +106,15 @@ export default function PropertyDashboard() {
         onPickStatus={(st: TurnStatus) => showTable(st === "late" ? "late" : "at_risk")}
         onPickInProgress={() => showTable("all")}
       />
-      <div className="flex w-full items-stretch gap-4">
+      </div>
+      <div className="flex w-full flex-col items-stretch gap-4 xl:flex-row animate-rise [animation-delay:80ms] motion-reduce:animate-none">
         <DaysLostPerMonth months={s.days_lost_by_month ?? []} />
         <WhereDaysGo items={s.days_lost_by_component} insight={s.insights[0]} onPick={(c) => showTable("all", c)} />
         <MoveInCalendar filters={filters} />
       </div>
       <ActionTable
         ref={tableRef}
-        className="w-full"
+        className="w-full animate-rise [animation-delay:160ms] motion-reduce:animate-none"
         filters={filters}
         tab={tab}
         onTab={setTab}

@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { cx } from "@/components/ui/cx";
 import { Sparkline } from "@/components/ui/Sparkline";
+import { useCountUp } from "@/hooks/useCountUp";
 import type { TurnStatus } from "@/types/common.type";
 import type { SummaryTiles } from "@/types/property.type";
 import { formatPct } from "@/utils/format";
@@ -12,8 +13,28 @@ const DELTA: Record<DeltaTone, string> = {
   neutral: "bg-[#f1f5f9] text-ink-3",
 };
 
+/** A KPI number that eases to its new value when filters change (instant under reduced motion). */
+function CountUp({ value, decimals = 0 }: { value: number; decimals?: number }) {
+  const shown = useCountUp(value, decimals);
+  return <>{shown == null ? "-" : shown.toFixed(decimals)}</>;
+}
+
+/** Real turns can finish before plan, so the average slip can be negative. Say "early" instead of showing a minus sign. */
+function slipWords(days: number): { value: number; unit: string } {
+  if (days < -0.05) return { value: Math.abs(days), unit: "d early" };
+  if (days > 0.05) return { value: days, unit: "d late" };
+  return { value: 0, unit: "d, on plan" };
+}
+
+function priorWords(days: number | null): string {
+  if (days == null) return "-";
+  if (days < -0.05) return `${Math.abs(days).toFixed(1)} d early`;
+  if (days > 0.05) return `${days.toFixed(1)} d late`;
+  return "on plan";
+}
+
 function Delta({ text, tone }: { text: string; tone: DeltaTone }) {
-  return <span className={cx("rounded-full px-[7px] py-0.5 text-[11px] font-semibold", DELTA[tone])}>{text}</span>;
+  return <span className={cx("whitespace-nowrap rounded-full px-[7px] py-0.5 text-[11px] font-semibold", DELTA[tone])}>{text}</span>;
 }
 
 /** Up is bad for late and at-risk counts, so it gets the red chip. */
@@ -48,14 +69,14 @@ function Tile({
       type="button"
       onClick={onClick}
       title={title}
-      className="flex min-w-0 flex-1 cursor-pointer flex-col gap-3.5 rounded-3xl bg-white py-5 pl-[22px] pr-5 text-left shadow-card transition hover:-translate-y-0.5"
+      className={cx("group flex min-w-0 flex-1 flex-col gap-3.5 rounded-3xl bg-white py-5 pl-[22px] pr-5 text-left shadow-card tabular-nums transition-[transform,box-shadow] duration-200 ease-out focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary motion-reduce:transition-none", onClick ? "cursor-pointer hover:-translate-y-0.5 hover:shadow-pop" : "cursor-default")}
     >
       <div className="flex w-full items-start">
         <div className="flex min-w-0 flex-1 flex-col gap-2">
           <span className="text-sm font-medium text-muted">{label}</span>
           <div className="flex items-baseline gap-2">
             <span className="text-[36px] font-semibold leading-10 tracking-[-0.9px] text-ink">{value}</span>
-            {unit && <span className="text-[15px] font-medium text-muted">{unit}</span>}
+            {unit && <span className="whitespace-nowrap text-[15px] font-medium text-muted">{unit}</span>}
             {delta}
           </div>
         </div>
@@ -89,11 +110,11 @@ export function KpiRow({
   const progress = tiles.in_progress_last_week == null ? null : tiles.in_progress - tiles.in_progress_last_week;
 
   return (
-    <div className="flex w-full items-start gap-4">
+    <div className="grid w-full grid-cols-1 gap-4 sm:grid-cols-2 xl:flex xl:items-start">
       <Tile
         label="Average slip"
-        value={enoughForSlip ? tiles.avg_slip_days!.toFixed(1) : "-"}
-        unit={enoughForSlip ? "days" : undefined}
+        value={enoughForSlip ? <CountUp value={slipWords(tiles.avg_slip_days!).value} decimals={1} /> : "-"}
+        unit={enoughForSlip ? slipWords(tiles.avg_slip_days!).unit : undefined}
         title={`${tiles.n_completed} completed turns`}
         delta={slipDelta != null && <Delta tone={slipDelta > 0 ? "bad" : slipDelta < 0 ? "good" : "neutral"} text={`${slipDelta >= 0 ? "↑" : "↓"} ${Math.abs(slipDelta).toFixed(1)}`} />}
         trend={trend.map((t) => t.avg_slip_days)}
@@ -101,7 +122,7 @@ export function KpiRow({
           enoughForSlip ? (
             <>
               <span>Prior {range} days:</span>
-              <span className="font-semibold text-ink">{tiles.avg_slip_prev_range != null ? `${tiles.avg_slip_prev_range.toFixed(1)} d` : "-"}</span>
+              <span className="font-semibold text-ink">{priorWords(tiles.avg_slip_prev_range)}</span>
             </>
           ) : (
             <span>Not enough data</span>
@@ -110,15 +131,15 @@ export function KpiRow({
       />
       <Tile
         label="Late turns"
-        value={tiles.late}
+        value={<CountUp value={tiles.late} />}
         delta={late && <Delta {...late} />}
         onClick={() => onPickStatus("late")}
         trend={lateTrend}
-        meta={<span>{formatPct(tiles.late_pct)} of turns in range</span>}
+        meta={<span>{tiles.late_pct == null ? "No turns in range" : `${formatPct(tiles.late_pct)} of turns in range`}</span>}
       />
       <Tile
         label="At-risk turns"
-        value={tiles.at_risk}
+        value={<CountUp value={tiles.at_risk} />}
         delta={risk && <Delta {...risk} />}
         onClick={() => onPickStatus("at_risk")}
         trend={trend.map((t) => t.at_risk)}
@@ -126,15 +147,19 @@ export function KpiRow({
       />
       <Tile
         label="In progress"
-        value={tiles.in_progress}
+        value={<CountUp value={tiles.in_progress} />}
         delta={progress != null && <Delta tone="neutral" text={`${progress >= 0 ? "+" : "-"}${Math.abs(progress)}`} />}
         onClick={onPickInProgress}
         trend={trend.map((t) => t.in_progress)}
         meta={
-          <>
-            <span>Right now · last week:</span>
-            <span className="font-semibold text-ink">{tiles.in_progress_last_week ?? "-"}</span>
-          </>
+          tiles.in_progress_last_week == null ? (
+            <span>Right now, as of the data date</span>
+          ) : (
+            <>
+              <span>Right now · last week:</span>
+              <span className="font-semibold text-ink">{tiles.in_progress_last_week}</span>
+            </>
+          )
         }
       />
     </div>

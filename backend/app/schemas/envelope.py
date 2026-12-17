@@ -13,6 +13,7 @@ class Envelope(BaseModel):
     path: str
     request_id: str
     data: Any = None
+    pagination: Any = None  # csp-be puts it beside data on paged lists
     error_type: str | None = None
     details: Any = None
 
@@ -30,9 +31,9 @@ def now_iso() -> str:
     return datetime.now(timezone.utc).isoformat(timespec="seconds")
 
 
-def ok(request, data: Any = None, message: str = "OK") -> dict:
+def ok(request, data: Any = None, message: str = "OK", pagination: dict | None = None) -> dict:
     return Envelope(message=message, timestamp=now_iso(), path=request.url.path,
-                    request_id=request.state.request_id, data=data).model_dump(exclude_none=True)
+                    request_id=request.state.request_id, data=data, pagination=pagination).model_dump(exclude_none=True)
 
 
 def fail(request, status_message: str, error_type: str, details: Any = None) -> dict:

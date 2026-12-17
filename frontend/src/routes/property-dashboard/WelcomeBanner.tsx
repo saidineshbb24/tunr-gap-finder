@@ -30,6 +30,8 @@ export function WelcomeBanner({
   range,
   lateSlipDays,
   rentPerDay,
+  needAction,
+  needActionFailed = false,
   onReviewAtRisk,
 }: {
   propertyName: string;
@@ -39,22 +41,28 @@ export function WelcomeBanner({
   /** From GET /money. Undefined while it loads or if it failed: the money figure is then left out, never guessed. */
   lateSlipDays?: number;
   rentPerDay?: number;
+  /** Open late or at-risk turns: the action table's own total, so the banner and the table always agree. Undefined while loading. */
+  needAction?: number;
+  /** The count could not load. The action table shows the error with its request id; the banner just avoids a number. */
+  needActionFailed?: boolean;
   onReviewAtRisk: () => void;
 }) {
   const { search } = useLocation();
   // Same rent the Money screen uses (URL override, else the server default), so both screens show the same figure.
   const { rent } = useRent(rentPerDay);
 
-  const needYou = tiles.late + tiles.at_risk;
+  // Not tiles.late + tiles.at_risk: the Late tile also counts finished turns, which no longer need anyone.
+  const needYou = needAction;
   const top = daysLostByComponent.filter((c) => c.days > 0).sort((a, b) => b.days - a.days)[0];
   const slip = tiles.avg_slip_days;
 
-  const headline = needYou === 0 ? "No turns need you right now." : `${needYou} ${needYou === 1 ? "turn needs" : "turns need"} you.`;
+  const headline =
+    needActionFailed ? "Here is where your days are going." : needYou == null ? "Checking your turns…" : needYou === 0 ? "No turns need you right now." : `${needYou} ${needYou === 1 ? "turn needs" : "turns need"} you.`;
   const summary = slip != null && slip > 0 ? `${propertyName} is running ${fmtDays(slip)} days behind plan.` : `${propertyName} is on plan.`;
   const leak = top ? `${LEAK_PHRASE[top.component]} the biggest leak.` : null;
 
   return (
-    <section className="relative isolate flex w-full items-center gap-8 overflow-hidden rounded-[28px] border border-white bg-[radial-gradient(120%_140%_at_100%_0%,#e6effd_0%,rgba(219,234,254,0)_55%),linear-gradient(115deg,#ffffff_0%,#f6f9ff_45%,#eaf2ff_100%)] px-10 py-7 text-ink shadow-card">
+    <section className="relative isolate flex w-full items-center gap-8 overflow-hidden rounded-[28px] px-5 py-6 sm:px-10 sm:py-7 border border-white bg-[radial-gradient(120%_140%_at_100%_0%,#e6effd_0%,rgba(219,234,254,0)_55%),linear-gradient(115deg,#ffffff_0%,#f6f9ff_45%,#eaf2ff_100%)] text-ink shadow-card">
       <Decoration />
 
       <div className="relative flex min-w-0 flex-1 flex-col gap-1.5">
@@ -69,6 +77,8 @@ export function WelcomeBanner({
           {summary}
           {leak && <strong className="font-semibold text-ink"> {leak}</strong>}
         </p>
+        {/* Nothing to review when no open turn is late or at risk. */}
+        {needYou != null && needYou > 0 && (
         <div className="mt-3 flex flex-wrap items-center gap-2">
           <button
             type="button"
@@ -81,6 +91,7 @@ export function WelcomeBanner({
             </svg>
           </button>
         </div>
+        )}
       </div>
 
       {lateSlipDays != null && rentPerDay != null && (

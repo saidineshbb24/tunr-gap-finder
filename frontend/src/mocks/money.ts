@@ -14,13 +14,6 @@ const BY_PROPERTY: Record<string, Pick<MoneyResponse, "late_slip_days" | "turns_
     top_steps_by_component: { overrun: ["Flooring", "Repairs"], late_start: ["Paint"], late_assignment: ["Cleaning"] },
     vacancy: { turn_days: 17, next_move_in_from_day: 33, next_move_in_to_day: 39 },
   },
-  COTT01: {
-    late_slip_days: 24,
-    turns_per_year: 116,
-    turns_with_days_lost: 22,
-    top_steps_by_component: { late_start: ["Repairs"], overrun: ["Paint"] },
-    vacancy: { turn_days: 15, next_move_in_from_day: 30, next_move_in_to_day: 36 },
-  },
 };
 
 export const handlers: MockHandler[] = [

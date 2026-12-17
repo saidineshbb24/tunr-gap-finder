@@ -81,7 +81,7 @@ The TRD is versioned so everyone knows which version the code is built against.
 _Fill in once the stack is chosen at kick-off._
 ```bash
 # generate data
-python generator/generate_turn_data.py --properties 2 --seed 42 --out ./out
+python generator/generate_turn_data.py --properties 1 --seed 42 --out ./out  # D31: the demo uses Buckley only
 # backend
 # frontend
 ```

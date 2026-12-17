@@ -91,7 +91,7 @@ export function TurnOverview({ turn }: { turn: TurnDetail }) {
           label={finished ? "Move-in ready" : "Predicted move-in ready"}
           value={turn.predicted_move_in_ready}
           tone={!finished && slip > 0 ? "predicted" : "plain"}
-          caption={finished ? "Actual, from the final step" : "Predicted · remaining steps at P50"}
+          caption={finished ? "Actual, from the final step" : "Predicted from the remaining steps"}
         />
       </div>
 

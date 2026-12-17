@@ -1,5 +1,4 @@
 import { NavLink, useLocation, useNavigate } from "react-router-dom";
-import bellButton from "@/assets/icons/bell-button.svg";
 import homeWhite from "@/assets/icons/home-white.svg";
 import { useFilterSearch } from "@/hooks/useFilters";
 import { Icon, IconCircle } from "../ui/IconCircle";
@@ -25,14 +24,15 @@ export function TopNav() {
   const navigate = useNavigate();
   const search = useFilterSearch();
   return (
-    <nav className="flex w-full items-center rounded-full bg-white py-3 pl-5 pr-3 shadow-card">
+    <nav className="flex w-full flex-wrap items-center gap-y-3 rounded-[28px] bg-white py-3 pl-4 pr-3 shadow-card md:flex-nowrap md:rounded-full md:pl-5">
       <NavLink to={`/${search}`} className="flex shrink-0 items-center gap-2.5">
         <IconCircle size={38} variant="gradient" className="bg-[linear-gradient(225deg,#3b82f6_14.6%,#2563eb_85.4%)]">
           <Icon src={homeWhite} size={18} />
         </IconCircle>
-        <span className="text-[19px] font-semibold text-ink">Turn Gap Finder</span>
+        <span className="text-[17px] font-semibold text-ink sm:text-[19px]">Turn Gap Finder</span>
       </NavLink>
-      <div className="min-w-px flex-1" />
+      <div className="hidden min-w-px flex-1 md:block" />
+      <div className="order-last w-full overflow-x-auto md:order-none md:w-auto">
       <SegmentedTabs
         tone="primary"
         ariaLabel="Screens"
@@ -40,11 +40,9 @@ export function TopNav() {
         value={activeTab(pathname)}
         onChange={(key) => navigate(`${TABS.find((t) => t.key === key)!.to}${search}`)}
       />
+      </div>
       <div className="min-w-px flex-1" />
       <div className="flex shrink-0 items-center gap-2.5">
-        <button type="button" aria-label="Notifications" className="cursor-pointer rounded-full">
-          <Icon src={bellButton} size={42} />
-        </button>
         <ProfileMenu />
       </div>
     </nav>

@@ -34,7 +34,7 @@ export function AppShell() {
 
   return (
     <AskContext.Provider value={value}>
-      <div className="mx-auto flex w-full max-w-[1440px] flex-col gap-5 px-8 pb-8 pt-6">
+      <div className="flex w-full flex-col gap-5 px-4 pb-8 pt-4 sm:px-8 sm:pt-6 2xl:px-12">
         <TopNav />
         <Outlet />
       </div>

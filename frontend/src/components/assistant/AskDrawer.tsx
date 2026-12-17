@@ -20,7 +20,6 @@ const STARTERS: { q: string; fallback: string; needsTwoProperties?: boolean }[] 
   { q: "Why were August to October turns slower?", fallback: "/" },
   { q: "Which step is most often the root step?", fallback: "/" },
   { q: "How many turns are at risk this week, and why?", fallback: "/#turns" },
-  { q: "Compare Buckley and Cottonwood per 100 units", fallback: "/neighborhoods", needsTwoProperties: true },
 ];
 const MAX_STARTERS = 4;
 /** A question plus one follow-up per conversation (TRD 12.2 guardrail). */

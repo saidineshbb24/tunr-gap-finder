@@ -11,5 +11,6 @@ export const useMoney = (f: Filters) =>
   useQuery({
     queryKey: ["money", f.property, f.from, f.to, f.neighborhoods, f.steps],
     queryFn: () => apiRequest<MoneyResponse>(`/properties/${f.property}/money`, { params: commonParams(f) }),
+    enabled: f.ready,
     placeholderData: keepPreviousData,
   });
