@@ -40,7 +40,7 @@ export function DaysLostPerMonth({ months }: { months: Month[] }) {
   const base = boxH - LABEL_H; // y of the bar baseline
 
   return (
-    <Card className="flex min-w-px flex-1 flex-col gap-5 px-6 py-[22px]">
+    <Card glow className="flex min-w-px flex-1 flex-col gap-5 px-6 py-[22px]">
       <CardHeader
         title="Days lost per month"
         subtitle="Own days on the critical path, all steps"

@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { cx } from "@/components/ui/cx";
 import { Sparkline } from "@/components/ui/Sparkline";
+import { useGlow } from "@/components/ui/useGlow";
 import { useCountUp } from "@/hooks/useCountUp";
 import type { TurnStatus } from "@/types/common.type";
 import type { SummaryTiles } from "@/types/property.type";
@@ -67,13 +68,15 @@ function Tile({
   /** Position in the row: tiles pop in 60 ms apart, starting with the KPI row (140 ms into the page's load sequence). */
   order: number;
 }) {
+  const glow = useGlow();
   return (
     <button
       type="button"
       onClick={onClick}
       title={title}
       style={{ animationDelay: `${140 + order * 60}ms` }}
-      className={cx("group flex min-w-0 flex-1 flex-col gap-3.5 rounded-3xl bg-surface py-5 pl-[22px] pr-5 text-left shadow-card tabular-nums animate-pop motion-reduce:animate-none transition-[transform,box-shadow] duration-200 ease-out focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary motion-reduce:transition-none", onClick ? "cursor-pointer hover:-translate-y-0.5 hover:shadow-pop" : "cursor-default")}
+      {...glow}
+      className={cx("glow group flex min-w-0 flex-1 flex-col gap-3.5 rounded-3xl bg-surface py-5 pl-[22px] pr-5 text-left shadow-card tabular-nums animate-pop motion-reduce:animate-none transition-[transform,box-shadow] duration-200 ease-out focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary motion-reduce:transition-none", onClick ? "cursor-pointer hover:-translate-y-0.5 hover:shadow-pop" : "cursor-default")}
     >
       <div className="flex w-full items-start">
         <div className="flex min-w-0 flex-1 flex-col gap-2">
