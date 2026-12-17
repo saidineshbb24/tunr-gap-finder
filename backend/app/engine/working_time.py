@@ -56,6 +56,18 @@ class WorkingCalendar:
             remaining -= left
             dt = self.snap(datetime.combine(dt.date() + timedelta(1), time(0)))
 
+    def timeline(self, start: date, end: date) -> list[dict]:
+        """Every working day from start to end with its opening hours and `x`, the working days elapsed since `start` opened.
+        A chart can lay time out on this axis without knowing the calendar: nights, weekends and holidays take no width."""
+        out, x, d = [], 0.0, start
+        while d <= end:
+            w = self.window(d)
+            if w:
+                out.append({"date": d, "open": round(w[0], 4), "close": round(w[1], 4), "x": round(x, 6)})
+                x += (w[1] - w[0]) / self.standard_day
+            d += timedelta(1)
+        return out
+
     def wdelta(self, a: datetime, b: datetime) -> float:
         """Signed working days from a to b."""
         if b < a:

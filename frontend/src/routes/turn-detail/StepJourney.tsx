@@ -5,7 +5,7 @@ import { useMemo, type CSSProperties } from "react";
 import { Card, CardHeader } from "@/components/ui/Card";
 import { cx } from "@/components/ui/cx";
 import type { Step } from "@/types/common.type";
-import type { TurnDetail, TurnStep } from "@/types/turn.type";
+import type { TurnDetail, TurnStep, WorkTimeline } from "@/types/turn.type";
 import { formatDay, formatDayTime, formatSlip } from "@/utils/format";
 import { DataIncompleteChip } from "./chips";
 import { isIncomplete, onPath } from "./model";
@@ -22,6 +22,34 @@ function wallTime(value: string | null | undefined): number | null {
 }
 
 const isoDay = (t: number) => new Date(Math.floor(t) * DAY_MS).toISOString().slice(0, 10);
+
+type Clock = (value: string | null | undefined) => number | null;
+
+/**
+ * Where a moment sits on the axis. With the engine's working-time timeline, nights, weekends and holidays take no
+ * width, so a bar's length is its working days and matches the numbers beside it. Without one, calendar time is used.
+ */
+function makeClock(tl: WorkTimeline | undefined): Clock {
+  if (!tl || tl.days.length === 0) return wallTime;
+  const { days } = tl;
+  const std = tl.working_day_hours;
+  const byDate = new Map(days.map((d, i) => [d.date, i]));
+  return (value) => {
+    const m = /^(\d{4}-\d{2}-\d{2})(?:[T ](\d{2}):(\d{2}))?/.exec(value ?? "");
+    if (!m) return null;
+    const i = byDate.get(m[1]);
+    if (i != null) {
+      const d = days[i];
+      const h = Number(m[2] ?? 0) + Number(m[3] ?? 0) / 60;
+      return d.x + (Math.min(Math.max(h, d.open), d.close) - d.open) / std;
+    }
+    // A closed day sits where the next working day opens.
+    const next = days.find((d) => d.date > m[1]);
+    if (next) return next.x;
+    const last = days[days.length - 1];
+    return last.x + (last.close - last.open) / std;
+  };
+}
 
 type SegKind = "actual" | "lost" | "predicted" | "incomplete";
 interface Seg {
@@ -42,23 +70,23 @@ const pos = (n: number) => Math.max(0, n);
  * the end of the work, so each lost day is drawn where it happened. Out-of-order or missing times fall back to a
  * hatched "Data incomplete" bar instead of a wrong one.
  */
-function layoutStep(s: TurnStep, asOf: number, prevEnd: number | null): Seg[] {
-  const start = wallTime(s.start);
-  const finish = wallTime(s.finish);
+function layoutStep(s: TurnStep, asOf: number, prevEnd: number | null, at: Clock): Seg[] {
+  const start = at(s.start);
+  const finish = at(s.finish);
   const c = s.components;
   const lead = pos(c?.late_assignment ?? 0) + pos(c?.late_start ?? 0);
   const tail = pos(c?.overrun ?? 0) + pos(c?.other ?? 0);
 
   if (isIncomplete(s) || (start != null && finish != null && finish < start)) {
-    const from = start ?? wallTime(s.ready) ?? wallTime(s.planned_ready);
+    const from = start ?? at(s.ready) ?? at(s.planned_ready);
     const to = finish ?? asOf;
     return from != null && to > from ? [{ from, to, kind: "incomplete" }] : [];
   }
 
   if (s.state === "not_started") {
-    const end = wallTime(s.predicted_finish);
+    const end = at(s.predicted_finish);
     if (end == null) return [];
-    const from = wallTime(s.scheduled_start) ?? Math.max(asOf, prevEnd ?? asOf);
+    const from = at(s.scheduled_start) ?? Math.max(asOf, prevEnd ?? asOf);
     return end > from ? [{ from, to: end, kind: "predicted" }] : [];
   }
 
@@ -70,19 +98,19 @@ function layoutStep(s: TurnStep, asOf: number, prevEnd: number | null): Seg[] {
   if (workEnd - lostTail > (start as number)) segs.push({ from: start as number, to: workEnd - lostTail, kind: "actual" });
   if (lostTail > 0) segs.push({ from: workEnd - lostTail, to: workEnd, kind: "lost" });
   if (s.state === "in_progress") {
-    const end = wallTime(s.predicted_finish);
+    const end = at(s.predicted_finish);
     if (end != null && end > workEnd) segs.push({ from: workEnd, to: end, kind: "predicted" });
   }
   return segs;
 }
 
-function buildRows(turn: TurnDetail, asOf: number): Row[] {
+function buildRows(turn: TurnDetail, asOf: number, at: Clock): Row[] {
   let prevEnd: number | null = null;
   return turn.steps.map((s) => {
-    const pr = wallTime(s.planned_ready);
-    const pf = wallTime(s.planned_finish);
+    const pr = at(s.planned_ready);
+    const pf = at(s.planned_finish);
     const planned: [number, number] | null = pr != null && pf != null ? [Math.min(pr, pf), Math.max(pr, pf)] : null;
-    const segs = layoutStep(s, asOf, prevEnd);
+    const segs = layoutStep(s, asOf, prevEnd, at);
     const end = segs.length ? Math.max(...segs.map((g) => g.to)) : null;
     if (end != null) prevEnd = end;
     return { s, planned, segs };
@@ -90,10 +118,10 @@ function buildRows(turn: TurnDetail, asOf: number): Row[] {
 }
 
 /** Axis from the earliest time on screen to the latest, with room on the right for the row notes. */
-function axisRange(turn: TurnDetail, rows: Row[], asOf: number): [number, number] {
+function axisRange(turn: TurnDetail, rows: Row[], asOf: number, at: Clock): [number, number] {
   const ts: number[] = [asOf];
   for (const v of [turn.move_out_date, turn.planned_move_in_ready, turn.predicted_move_in_ready]) {
-    const t = wallTime(v);
+    const t = at(v);
     if (t != null) ts.push(t);
   }
   for (const r of rows) {
@@ -120,8 +148,9 @@ function Note({ s }: { s: TurnStep }) {
   else {
     for (const k of ["late_assignment", "late_start", "overrun", "other"] as const) {
       const d = s.components?.[k] ?? 0;
-      if (d > 0) parts.push(`${d.toFixed(1)} ${SHORT[k]}`);
-      if (d < 0) parts.push(`${Math.abs(d).toFixed(1)} recovered`);
+      // Under 0.05 days rounds to 0.0, so it is noise, not a finding.
+      if (d >= 0.05) parts.push(`${d.toFixed(1)} ${SHORT[k]}`);
+      if (d <= -0.05) parts.push(`${Math.abs(d).toFixed(1)} ${k === "late_assignment" ? "assigned early" : k === "late_start" ? "started early" : k === "overrun" ? "under typical" : "recovered"}`);
     }
     if (parts.length === 0 && (s.components?.carried_over ?? 0) > 0) parts.push("carried over");
     if (predicted) parts.push("predicted");
@@ -159,8 +188,8 @@ function Legend() {
   return (
     <div className="flex flex-wrap items-center gap-4 text-xs text-ink-3">
       {item(PLANNED_CLASS, "Planned")}
-      {item(SEG_CLASS.actual, "Actual")}
-      {item(SEG_CLASS.lost, "Days lost")}
+      {item(SEG_CLASS.actual, "Work at typical pace")}
+      {item(SEG_CLASS.lost, "Days lost (beyond typical)")}
       {item(SEG_CLASS.predicted, "Predicted")}
       {item(ALLOWANCE_CLASS, "Plan allowance")}
     </div>
@@ -191,35 +220,44 @@ function StepTooltip({ s }: { s: TurnStep }) {
 }
 
 export function StepJourney({ turn, onSelectStep }: { turn: TurnDetail; onSelectStep?: (step: Step) => void }) {
-  const asOf = wallTime(turn.as_of) ?? Date.now() / DAY_MS;
+  const timeline = turn.timeline;
+  const at = useMemo(() => makeClock(timeline), [timeline]);
+  const asOf = at(turn.as_of) ?? Date.now() / DAY_MS;
   const { rows, min, max, ticks } = useMemo(() => {
-    const rows = buildRows(turn, asOf);
-    const [min, max] = axisRange(turn, rows, asOf);
-    const step = tickStep(max - min);
-    const ticks: number[] = [];
-    for (let t = Math.ceil(min); t <= max; t += step) ticks.push(t);
+    const rows = buildRows(turn, asOf, at);
+    const [min, max] = axisRange(turn, rows, asOf, at);
+    const ticks: { t: number; label: string }[] = [];
+    if (timeline && timeline.days.length > 0) {
+      // Working axis: a tick on the first day of each stretch, labelled with its date.
+      const inView = timeline.days.filter((d) => d.x >= min && d.x <= max);
+      const step = tickStep(inView.length);
+      inView.forEach((d, i) => i % step === 0 && ticks.push({ t: d.x, label: formatDay(d.date) }));
+    } else {
+      const step = tickStep(max - min);
+      for (let t = Math.ceil(min); t <= max; t += step) ticks.push({ t, label: formatDay(isoDay(t)) });
+    }
     return { rows, min, max, ticks };
-  }, [turn, asOf]);
+  }, [turn, asOf, at, timeline]);
 
   const pct = (t: number) => ((t - min) / (max - min)) * 100;
   const span = (from: number, to: number): CSSProperties => ({ left: `${pct(from)}%`, width: `${Math.max(0.4, pct(to) - pct(from))}%` });
   const asOfPct = pct(asOf);
 
   // Plan allowance (D40): the cushion between the end of the planned step chain and the planned move-in ready date.
-  const plannedReady = wallTime(turn.planned_move_in_ready);
-  const predictedReady = wallTime(turn.predicted_move_in_ready);
+  const plannedReady = at(turn.planned_move_in_ready);
+  const predictedReady = at(turn.predicted_move_in_ready);
   const chainEnd = rows.reduce<number | null>((m, r) => (r.planned && onPath(r.s) && (m == null || r.planned[1] > m) ? r.planned[1] : m), null);
   const allowance = chainEnd != null && plannedReady != null && plannedReady > chainEnd ? ([chainEnd, plannedReady] as const) : null;
   const allowanceDays = Math.abs(turn.slip_by_component?.plan_allowance ?? 0);
 
   return (
     <Card className="flex flex-col gap-5 px-6 pb-6 pt-[22px]">
-      <CardHeader title="Step timeline" subtitle="Planned window (outline) against actual or predicted work (filled)." right={<Legend />} />
+      <CardHeader title="Step timeline" subtitle={timeline ? "Planned window (outline) against actual or predicted work (filled). Working days only: nights, weekends and holidays take no width." : "Planned window (outline) against actual or predicted work (filled)."} right={<Legend />} />
 
       <div className="relative">
         {/* Recessive grid, behind the bars */}
         <div aria-hidden className="pointer-events-none absolute inset-y-0 right-0 bottom-9" style={{ left: LABEL_COL }}>
-          {ticks.map((t) => (
+          {ticks.map(({ t }) => (
             <span key={t} className="absolute inset-y-0 w-px bg-line-soft" style={{ left: `${pct(t)}%` }} />
           ))}
           {plannedReady != null && <span className="absolute inset-y-0 w-px bg-primary-300" style={{ left: `${pct(plannedReady)}%` }} />}
@@ -273,6 +311,14 @@ export function StepJourney({ turn, onSelectStep }: { turn: TurnDetail; onSelect
                           style={span(g.from, g.to)}
                         />
                       ))}
+                      {/* Planned outline again on top, so it still shows when the work bar covers the same time */}
+                      {planned && (
+                        <span
+                          aria-hidden
+                          className={cx("pointer-events-none absolute top-1/2 -translate-y-1/2 rounded-md border-2 border-dashed border-ink-3", BAR_H)}
+                          style={span(planned[0], planned[1])}
+                        />
+                      )}
                       <span
                         className="absolute top-1/2 -translate-y-1/2"
                         style={flip ? { right: `${100 - left}%`, paddingRight: 10 } : { left: `${right}%`, paddingLeft: 10 }}
@@ -311,10 +357,10 @@ export function StepJourney({ turn, onSelectStep }: { turn: TurnDetail; onSelect
 
         {/* Axis */}
         <div className="relative h-9" style={{ marginLeft: LABEL_COL }}>
-          {ticks.map((t) =>
+          {ticks.map(({ t, label }) =>
             Math.abs(pct(t) - asOfPct) < 6 || pct(t) > 97 ? null : (
               <span key={t} className="absolute top-2.5 -translate-x-1/2 whitespace-nowrap text-xs text-muted" style={{ left: `${pct(t)}%` }}>
-                {formatDay(isoDay(t))}
+                {label}
               </span>
             ),
           )}

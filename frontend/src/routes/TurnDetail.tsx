@@ -8,7 +8,6 @@ import { ApiError } from "@/types/apiResponse.type";
 import type { Step } from "@/types/common.type";
 import type { TurnStep } from "@/types/turn.type";
 import { DaysLostCard } from "./turn-detail/DaysLostCard";
-import { nextStep } from "./turn-detail/model";
 import { OverrideModal } from "./turn-detail/OverrideModal";
 import { StepJourney } from "./turn-detail/StepJourney";
 import { StepsTable } from "./turn-detail/StepsTable";
@@ -79,11 +78,9 @@ export default function TurnDetail() {
     );
   };
 
-  const open = nextStep(turn);
-
   return (
     <div className="stagger flex flex-col gap-5">
-      <TurnHeader turn={turn} onSetPlanDate={open ? () => setEditing(open) : undefined} />
+      <TurnHeader turn={turn} />
       <TurnOverview turn={turn} />
       <StepJourney turn={turn} onSelectStep={selectStep} />
       <div className="grid grid-cols-1 items-start gap-4 xl:grid-cols-[minmax(0,35fr)_minmax(0,65fr)]">

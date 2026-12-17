@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import math
 from dataclasses import dataclass, field
-from datetime import datetime
+from datetime import datetime, timedelta
 from statistics import median
 
 from app.engine.breakdown import cause_threshold
@@ -298,7 +298,11 @@ def turn_detail(model, tid: str) -> dict:
                           "is_rework": a.is_rework, "closed": a.closed} for a in (st.attempts if st else [])]})
         prev_delay = sf.delay_wd
     c = causes(model, tid)
-    return {"turn_id": tid, "property_code": t.property_code, "neighborhood_name": t.neighborhood, "unit_code": t.unit_code,
+    stamps = [v for s in steps for v in s.values() if isinstance(v, datetime)] + [model.as_of, fc.planned_move_in_ready, fc.predicted_move_in_ready]
+    stamps = [v for v in stamps if isinstance(v, datetime)]
+    first = min([t.move_out, *stamps]).date() - timedelta(days=7)
+    timeline = {"working_day_hours": cal.standard_day, "days": cal.timeline(first, max(stamps).date() + timedelta(days=21))}
+    return {"turn_id": tid, "timeline": timeline, "property_code": t.property_code, "neighborhood_name": t.neighborhood, "unit_code": t.unit_code,
             "bedrooms": t.bedrooms, "move_out_date": t.move_out.date(), "as_of": model.as_of,
             "planned_move_in_ready": fc.planned_move_in_ready, "predicted_move_in_ready": fc.predicted_move_in_ready,
             "managers_plan_move_in_ready": mp_ready, "slip_days": _r(fc.slip_wd), "status": _status(fc),

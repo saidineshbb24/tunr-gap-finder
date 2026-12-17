@@ -1,11 +1,9 @@
 import { Tooltip } from "antd";
 import { Link } from "react-router-dom";
-import calendarIcon from "@/assets/turn-detail/calendar.svg";
 import chevBack from "@/assets/turn-detail/chev-back.svg";
 import timeAmber from "@/assets/turn-detail/time-amber.svg";
 import { PageHeader } from "@/components/layout/PageHeader";
-import { Icon, IconCircle } from "@/components/ui/IconCircle";
-import { PillButton } from "@/components/ui/PillButton";
+import { Icon } from "@/components/ui/IconCircle";
 import { StatusChip } from "@/components/ui/StatusChip";
 import { useFilterSearch } from "@/hooks/useFilters";
 import type { TurnDetail } from "@/types/turn.type";
@@ -13,7 +11,6 @@ import { DataIncompleteChip } from "./chips";
 
 interface Props {
   turn: TurnDetail;
-  onSetPlanDate?: () => void;
 }
 
 /** Status chip as drawn in the design: the at-risk chip carries a clock icon; the others use the shared chip. */
@@ -33,7 +30,7 @@ function HeaderStatus({ turn }: { turn: TurnDetail }) {
   );
 }
 
-export function TurnHeader({ turn, onSetPlanDate }: Props) {
+export function TurnHeader({ turn }: Props) {
   const search = useFilterSearch();
   const neighborhoodSearch = new URLSearchParams(search);
   neighborhoodSearch.set("neighborhood", turn.neighborhood_name);
@@ -79,28 +76,6 @@ export function TurnHeader({ turn, onSetPlanDate }: Props) {
             </Tooltip>
           )}
         </span>
-      }
-      actions={
-        <>
-          <PillButton
-            variant="outline"
-            onClick={onSetPlanDate}
-            disabled={!onSetPlanDate}
-            title={
-              onSetPlanDate
-                ? undefined
-                : "Every step has finished, so there is no plan date to set"
-            }
-            leading={
-              <IconCircle size={32}>
-                <Icon src={calendarIcon} size={16} className="icon-mono" />
-              </IconCircle>
-            }
-            className="pr-[18px]"
-          >
-            Set a plan date
-          </PillButton>
-        </>
       }
     />
   );

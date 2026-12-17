@@ -40,6 +40,37 @@ def test_get_turn_detail_envelope(client):
     assert {"step", "state", "gap_days", "components", "planned_finish", "attempts", "override_reason"} <= set(d["steps"][0])
 
 
+def _x(days, std, value):
+    """The chart's clock: working days since the first day opened (nights, weekends and holidays take no width)."""
+    day, hour = value[:10], int(value[11:13]) + int(value[14:16]) / 60
+    d = next((d for d in days if d["date"] == day), None)
+    if d is None:
+        nxt = next((d for d in days if d["date"] > day), None)
+        return nxt["x"] if nxt else None
+    return d["x"] + (min(max(hour, d["open"]), d["close"]) - d["open"]) / std
+
+
+def test_turn_detail_working_time_axis_matches_the_engine(client):
+    m = app.state.model
+    tid = next(t for t, f in m.forecasts.items() if f.state == "completed")
+    d = client.get(f"/api/v1/turns/{tid}").json()["data"]
+    tl = d["timeline"]
+    days, std = tl["days"], tl["working_day_hours"]
+    assert std == 9.0 and len(days) > 10
+    assert all(a["x"] < b["x"] and a["date"] < b["date"] for a, b in zip(days, days[1:]))
+    cal = m.calendars[d["property_code"]]
+    checked = 0
+    for s in d["steps"]:
+        if s["start"] and s["finish"]:
+            from datetime import datetime
+            a, b = datetime.fromisoformat(s["start"]), datetime.fromisoformat(s["finish"])
+            assert abs((_x(days, std, s["finish"]) - _x(days, std, s["start"])) - cal.wdelta(a, b)) < 0.01
+            checked += 1
+    assert checked > 0
+    # every moment the chart draws has a day on the axis
+    assert _x(days, std, d["planned_move_in_ready"]) is not None and _x(days, std, d["predicted_move_in_ready"]) is not None
+
+
 def test_unknown_turn_is_404_with_request_id(client):
     r = client.get("/api/v1/turns/T-NOPE", headers={"X-Request-ID": "req12345"})
     assert r.status_code == 404 and r.json()["error_type"] == "NotFound" and r.json()["request_id"] == "req12345"

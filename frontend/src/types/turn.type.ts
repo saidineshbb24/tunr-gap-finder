@@ -77,8 +77,16 @@ export interface UnitHistory {
   top_root_step_turns: number;
 }
 
+/** Working days laid end to end: nights, weekends and holidays take no width. `x` is working days since the first day opened. */
+export interface WorkTimeline {
+  working_day_hours: number;
+  days: { date: string; open: number; close: number; x: number }[];
+}
+
 export interface TurnDetail extends AsOf {
   turn_id: string;
+  /** Lets the step timeline draw on a working-time axis. Missing means it falls back to calendar time. */
+  timeline?: WorkTimeline;
   property_code: string;
   neighborhood_name: string;
   unit_code: string;
