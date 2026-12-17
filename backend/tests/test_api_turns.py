@@ -112,7 +112,7 @@ def test_turn_list_filters_with_repeated_params(client):
     rows = r.json()["data"]["turns"]
     assert rows and all(x["status"] in ("late", "at_risk") and x["neighborhood_name"] == "Lakeside" for x in rows)
     r = client.get("/api/v1/properties/BUCK01/turns", params={"open_only": True, "size": 100})
-    assert r.json()["pagination"]["total"] == 14
+    assert r.json()["pagination"]["total"] == sum(1 for f in app.state.model.forecasts.values() if f.state == "in_progress")
 
 
 def test_turn_list_errors(client):
@@ -121,3 +121,23 @@ def test_turn_list_errors(client):
     assert client.get("/api/v1/properties/BUCK01/turns", params={"status": "weird"}).status_code == 400
     assert client.get("/api/v1/properties/BUCK01/turns", params={"size": 500}).status_code == 400
     assert client.get("/api/v1/properties/BUCK01/turns", params={"from": "2026-12-01", "to": "2026-01-01"}).status_code == 400
+
+
+# ---------------------------------------------------------------- the resource scorecard
+def test_resources_scorecard(client):
+    r = client.get("/api/v1/properties/BUCK01/resources")
+    d = r.json()["data"]
+    assert r.status_code == 200 and d["as_of"] and d["resources"]
+    assert {"resource_id", "resource_name", "resource_type", "step", "jobs", "p50_assign_to_start", "p50_start_to_finish",
+            "peer_p50_start_to_finish", "on_time_pct", "avg_late_start", "avg_overrun", "avg_manager_owned_days",
+            "offer_acceptance_pct"} <= set(d["resources"][0])
+
+
+def test_resources_filters_and_errors(client):
+    ext = client.get("/api/v1/properties/BUCK01/resources", params={"resource_type": "external"}).json()["data"]["resources"]
+    assert ext and all(x["resource_type"] == "external" for x in ext)
+    fl = client.get("/api/v1/properties/BUCK01/resources", params={"step": "Flooring"}).json()["data"]["resources"]
+    assert fl and all(x["step"] == "Flooring" for x in fl)
+    assert client.get("/api/v1/properties/BUCK01/resources", params={"resource_type": "robot"}).status_code == 400
+    assert client.get("/api/v1/properties/BUCK01/resources", params={"step": "Nope"}).status_code == 400
+    assert client.get("/api/v1/properties/NOPE/resources").status_code == 404
