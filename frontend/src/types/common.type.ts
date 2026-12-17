@@ -1,7 +1,19 @@
 // Shared domain values. Words follow GLOSSARY.md.
 
-export type Step = "Inspection" | "Repairs" | "Paint" | "Flooring" | "Cleaning" | "Final QA";
-export const STEPS: Step[] = ["Inspection", "Repairs", "Paint", "Flooring", "Cleaning", "Final QA"];
+// Every work order type is its own step (TRD 1.1, D37): Inspection first, Final QA last, the rest in the order they usually happen.
+export type Step =
+  | "Inspection"
+  | "Repairs"
+  | "Paint"
+  | "Pest Control"
+  | "Grounds"
+  | "Flooring"
+  | "Cleaning"
+  | "Re-Key"
+  | "Preventative Maintenance"
+  | "In-House Punch"
+  | "Final QA";
+export const STEPS: Step[] = ["Inspection", "Repairs", "Paint", "Pest Control", "Grounds", "Flooring", "Cleaning", "Re-Key", "Preventative Maintenance", "In-House Punch", "Final QA"];
 
 /** Turn status (TRD 10, common filters). */
 export type TurnStatus = "late" | "at_risk" | "on_track" | "completed";

@@ -4,7 +4,7 @@ import { PROPERTIES } from "./property";
 import { asList, MOCK_AS_OF, type MockHandler, MockHttpError } from "./types";
 
 /** Median assignment-to-start per step across all resources (design extension field). */
-const STEP_P50: Record<ResourceScore["step"], number> = { Inspection: 0.6, Repairs: 0.5, Paint: 0.8, Flooring: 1.0, Cleaning: 0.7, "Final QA": 0.4 };
+const STEP_P50: Partial<Record<ResourceScore["step"], number>> = { Inspection: 0.6, Repairs: 0.5, Paint: 0.8, Flooring: 1.0, Cleaning: 0.7, "Final QA": 0.4 };
 
 const r = (
   resource_id: string,

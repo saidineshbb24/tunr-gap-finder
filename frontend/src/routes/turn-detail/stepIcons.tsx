@@ -19,7 +19,7 @@ export type IconTone = "white" | "blue" | "muted";
 type Variants = Partial<Record<IconTone, string>>;
 
 // Exact Figma exports per step, size and tone. 20 px: journey and summary cards; 17 px: steps table and callout.
-const LG: Record<Step, Variants> = {
+const LG: Partial<Record<Step, Variants>> = {
   Inspection: { white: inspectionWhite },
   Repairs: { white: repairsWhite },
   Paint: { white: paintWhite },
@@ -27,7 +27,7 @@ const LG: Record<Step, Variants> = {
   Cleaning: { white: dropWhite, blue: dropBlue },
   "Final QA": { muted: checkMuted },
 };
-const SM: Record<Step, Variants> = {
+const SM: Partial<Record<Step, Variants>> = {
   Inspection: { white: inspectionWhiteSm },
   Repairs: { white: repairsWhiteSm },
   Paint: { white: paintWhiteSm },
@@ -45,9 +45,10 @@ const TINT: Record<IconTone, string> = {
 };
 
 export function StepIcon({ step, tone, size }: { step: Step; tone: IconTone; size: 20 | 17 }) {
-  const set = (size === 20 ? LG : SM)[step];
+  // Steps without an exported glyph (Pest Control, Grounds, Re-Key and so on) use the repairs glyph, recoloured below.
+  const set = (size === 20 ? LG : SM)[step] ?? (size === 20 ? LG : SM).Repairs!;
   const exact = set[tone];
   if (exact) return <Icon src={exact} size={size} />;
-  const fallback = set.white ?? set.muted ?? set.blue ?? (size === 20 ? LG : SM)["Final QA"].muted!;
+  const fallback = set.white ?? set.muted ?? set.blue ?? (size === 20 ? LG : SM)["Final QA"]!.muted!;
   return <Icon src={fallback} size={size} className={TINT[tone]} />;
 }

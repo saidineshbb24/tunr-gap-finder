@@ -1,7 +1,7 @@
 // Pure helpers for S3. They only arrange numbers the engine already derived; nothing here recalculates a gap.
 import type { Component, Step } from "@/types/common.type";
 import type { TurnDetail, TurnStep } from "@/types/turn.type";
-import { formatDay, formatSlip, formatWeekday } from "@/utils/format";
+import { COMPONENT_LABEL, formatDay, formatSlip, formatWeekday } from "@/utils/format";
 
 /**
  * Times carry the property's offset (TRD 10). Read the calendar date from the string itself, so the browser's time
@@ -38,6 +38,9 @@ export interface WaterfallItem {
   resource: string | null;
   estimate: string | null;
   days: number;
+  /** Set for the parts that are not one step's own days: the plan allowance and what is still to come. */
+  title?: string;
+  note?: string;
 }
 
 /** Each critical-path own component in time order (step order), then the total equals the slip (TRD 11.4). */
@@ -47,8 +50,22 @@ export function waterfall(turn: TurnDetail): WaterfallItem[] {
     if (!onPath(s)) continue;
     for (const c of OWN) {
       const days = s.components?.[c] ?? 0;
-      if (days !== 0) out.push({ key: `${s.step}-${c}`, component: c, step: s.step, resource: s.resource_name, estimate: s.estimate_level ?? null, days });
+      // Under 0.05 days (about 25 minutes) rounds to 0.0 on screen, so it is noise, not a bar.
+      if (Math.abs(days) < 0.05) continue;
+      const note = days < 0 ? `${s.step}${s.resource_name ? ` · ${s.resource_name}` : ""} · ${COMPONENT_LABEL[c].toLowerCase()} came in early` : undefined;
+      out.push({ key: `${s.step}-${c}`, component: c, step: s.step, resource: s.resource_name, estimate: s.estimate_level ?? null, days, note });
     }
+  }
+  // The slip is the Final QA gap less the plan allowance (D40). Show those parts so the bars still add up to the slip.
+  const last = turn.steps[turn.steps.length - 1]?.step ?? "Final QA";
+  const extra: [keyof NonNullable<TurnDetail["slip_by_component"]>, string, string][] = [
+    ["skipped_plan", "Recovered days", "Plan time of steps this turn did not need"],
+    ["plan_allowance", "Recovered days", "Plan allowance"],
+    ["predicted_further", "Still to come", "Predicted for the steps not finished"],
+  ];
+  for (const [k, title, note] of extra) {
+    const days = turn.slip_by_component?.[k] ?? 0;
+    if (Math.abs(days) >= 0.05) out.push({ key: `extra-${k}`, component: "other", step: last, resource: null, estimate: null, days, title, note });
   }
   return out;
 }

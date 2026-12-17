@@ -224,9 +224,10 @@ def turn_detail(model, tid: str) -> dict:
             "planned_ready": ps.planned_ready, "planned_finish": ps.planned_finish,
             "override_planned_finish": current[name].planned_finish if name in current else None,
             "managers_plan_finish": mp.get(name) if current else None,
+            "override_reason": current[name].reason if name in current else None,
             "gap_days": _r(sb.gap if done else sf.delay_wd), "gap_is_predicted": not done,
             "estimate_level": ps.baseline.level, "baseline_n": ps.baseline.n, "components": comps,
-            "primary_cause": sb.primary_cause if done else None, "root_step": sb.root_step if done else None,
+            "primary_cause": sb.primary_cause if done and sb.primary_cause in OWN else None, "root_step": sb.root_step if done else None,
             "label": step_label(name, sb) if done else ("Offer pending" if sf.offer_pending else
                                                          "Ready, not assigned" if sf.late_assignment_so_far > 0 else None),
             "offer_pending": sf.offer_pending, "issues": list(st.issues) if st else [],

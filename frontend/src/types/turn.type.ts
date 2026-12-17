@@ -89,7 +89,8 @@ export interface TurnDetail extends AsOf {
   managers_plan_move_in_ready: string | null;
   slip_days: number;
   status: TurnStatus;
-  slip_by_component: Omit<StepComponents, "carried_over">;
+  /** Own days by component, plus the parts that make the slip add up (TRD 1.1, D40). Missing means 0. */
+  slip_by_component: Omit<StepComponents, "carried_over"> & { skipped_plan?: number; plan_allowance?: number; predicted_further?: number };
   root_step: Step | null;
   contributions: { step: Step; days: number }[];
   data_issues: string[];

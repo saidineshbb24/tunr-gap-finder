@@ -91,7 +91,7 @@ export function DaysLostCard({ turn, onSelectStep }: Props) {
         <>
           {placed.map((w) => (
             <div key={w.key} className="flex items-center gap-4">
-              <RowLabel title={w.days < 0 ? "Recovered days" : COMPONENT_LABEL[w.component]} sub={`${w.step}${w.resource ? ` · ${w.resource}` : ""}`} />
+              <RowLabel title={w.title ?? (w.days < 0 ? "Recovered days" : COMPONENT_LABEL[w.component])} sub={w.note ?? `${w.step}${w.resource ? ` · ${w.resource}` : ""}`} />
               <div className="relative h-[34px] min-w-0 flex-1 overflow-hidden rounded-[17px] bg-well">
                 <Tooltip title={`${w.step} · ${w.resource ?? "No resource"}. Baseline used: ${estimateLabel(w.estimate)}. Click to find the step below.`}>
                   <button
@@ -181,8 +181,8 @@ function WaterfallTable({ items, slip, lastStep }: { items: WaterfallItem[]; sli
       <tbody>
         {items.map((w) => (
           <tr key={w.key} className="border-b border-line-soft">
-            <td className="px-3.5 py-2.5 font-semibold text-ink">{w.days < 0 ? "Recovered days" : COMPONENT_LABEL[w.component]}</td>
-            <td className="px-3.5 py-2.5 text-ink-2">{w.step}</td>
+            <td className="px-3.5 py-2.5 font-semibold text-ink">{w.title ?? (w.days < 0 ? "Recovered days" : COMPONENT_LABEL[w.component])}</td>
+            <td className="px-3.5 py-2.5 text-ink-2">{w.note ?? w.step}</td>
             <td className="px-3.5 py-2.5 text-ink-2">{w.resource ?? "-"}</td>
             <td className="px-3.5 py-2.5 text-muted">{estimateLabel(w.estimate)}</td>
             <td className="px-3.5 py-2.5 text-right font-semibold text-ink">{formatSlip(w.days)}</td>

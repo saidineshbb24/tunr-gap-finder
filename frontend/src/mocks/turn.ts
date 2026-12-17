@@ -1,11 +1,13 @@
 // Mock data for the turn detail and override endpoints (TRD 10). LK-214 matches the Figma flow step by step;
 // every other turn in TURNS gets a generated detail that agrees with its list row (slip, root step, steps done).
 import type { Component, Step } from "@/types/common.type";
-import { STEPS } from "@/types/common.type";
 import type { TurnListItem } from "@/types/property.type";
 import type { PlannedFinishBody, StepComponents, TurnDetail, TurnStep, UnitHistory } from "@/types/turn.type";
 import { CALENDAR_TURNS, TURNS } from "./property";
 import { MOCK_AS_OF, type MockHandler, MockHttpError } from "./types";
+
+// The mock story has six steps. The real engine has up to 11 (src/types/common.type.ts).
+const STEPS: Step[] = ["Inspection", "Repairs", "Paint", "Flooring", "Cleaning", "Final QA"];
 
 const OFFSET = "-07:00";
 const DATA_DAY = MOCK_AS_OF.slice(0, 10);
@@ -27,7 +29,7 @@ function dayDiff(a: string, b: string): number {
 
 const comps = (c: Partial<StepComponents> = {}): StepComponents => ({ carried_over: 0, late_assignment: 0, late_start: 0, overrun: 0, other: 0, ...c });
 
-const RESOURCE: Record<Step, { name: string; type: "internal" | "external" }> = {
+const RESOURCE: Partial<Record<Step, { name: string; type: "internal" | "external" }>> = {
   Inspection: { name: "Marco Ruiz", type: "internal" },
   Repairs: { name: "Jae Kim", type: "internal" },
   Paint: { name: "Ortega Painting", type: "external" },
@@ -35,7 +37,7 @@ const RESOURCE: Record<Step, { name: string; type: "internal" | "external" }> = 
   Cleaning: { name: "BrightClean", type: "external" },
   "Final QA": { name: "", type: "internal" },
 };
-const resourceFor = (step: Step, hood: string) => (step === "Final QA" ? `${hood} office` : RESOURCE[step].name);
+const resourceFor = (step: Step, hood: string) => (step === "Final QA" ? `${hood} office` : RESOURCE[step]!.name);
 
 // ---------- LK-214: the demo story, numbers read from the Figma frame "07 · Turn detail" ----------
 
@@ -166,7 +168,7 @@ function generate(row: TurnListItem): TurnDetail {
       state: completed ? "completed" : inProgress ? "in_progress" : "not_started",
       in_plan: true,
       resource_name: hasResource ? resource : null,
-      resource_type: hasResource ? RESOURCE[step].type : null,
+      resource_type: hasResource ? RESOURCE[step]!.type : null,
       ready: completed || current ? ts(prevPlanned) : null,
       assigned: hasResource && startDay ? ts(addDays(startDay, -1)) : null,
       scheduled_start: startDay ? ts(startDay, "08:00") : null,
