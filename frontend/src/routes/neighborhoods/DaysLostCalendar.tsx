@@ -8,7 +8,8 @@ import type { DaysLostCalendar as Calendar } from "@/types/neighborhood.type";
 import { formatDay } from "@/utils/format";
 
 /** One sequential blue ramp (TRD 11.3): light = few days, dark = many. Index 0 is "no days lost". */
-const RAMP = ["#f3f5f8", "#dbeafe", "#bfdbfe", "#93c5fd", "#60a5fa", "#3b82f6", "#2563eb"] as const;
+// CSS variables (index.css) so the dark theme can re-tint the ramp. Light: #f3f5f8, #dbeafe, #bfdbfe, #93c5fd, #60a5fa, #3b82f6, #2563eb.
+const RAMP = ["var(--ramp-0)", "var(--ramp-1)", "var(--ramp-2)", "var(--ramp-3)", "var(--ramp-4)", "var(--ramp-5)", "var(--ramp-6)"] as const;
 
 function bucket(v: number, max: number): number {
   if (!(v > 0) || !(max > 0)) return 0;
@@ -38,7 +39,7 @@ export function DaysLostCalendar({ calendar, focus, onFocus }: { calendar: Calen
   const cols = `100px repeat(${weeks.length}, minmax(0, 1fr))`;
 
   return (
-    <section className="flex w-full flex-col gap-4 rounded-3xl bg-white px-6 py-[22px] shadow-card">
+    <section className="flex w-full flex-col gap-4 rounded-3xl bg-surface px-6 py-[22px] shadow-card">
       <div className="flex w-full items-center gap-3">
         <div className="flex min-w-0 flex-1 flex-col gap-[3px]">
           <h2 className="text-lg font-semibold text-ink">Days-lost calendar</h2>

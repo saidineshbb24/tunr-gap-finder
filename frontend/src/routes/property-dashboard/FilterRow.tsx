@@ -25,7 +25,7 @@ export function FilterRow({ neighborhoodNames, search, onSearch }: { neighborhoo
       <Dropdown
         trigger={["click"]}
         popupRender={() => (
-          <div className="flex w-max flex-col gap-4 rounded-2xl border border-line-soft bg-white p-4 shadow-pop">
+          <div className="flex w-max flex-col gap-4 rounded-2xl border border-line-soft bg-surface p-4 shadow-pop">
             <Section title="Move-out">
               <div className="flex gap-1.5">
                 {RANGE_PRESETS.map((d) => (
@@ -64,8 +64,8 @@ export function FilterRow({ neighborhoodNames, search, onSearch }: { neighborhoo
           </div>
         )}
       >
-        <button type="button" className="inline-flex shrink-0 cursor-pointer items-center gap-2 rounded-full border border-line bg-white px-3.5 py-2.5 text-[13px] font-medium text-ink-2 hover:bg-well">
-          <Icon src={filterIcon} size={16} />
+        <button type="button" className="inline-flex shrink-0 cursor-pointer items-center gap-2 rounded-full border border-line bg-surface px-3.5 py-2.5 text-[13px] font-medium text-ink-2 hover:bg-well">
+          <Icon src={filterIcon} size={16} className="icon-mono" />
           Filter
           {activeCount > 0 && <span className="inline-flex min-w-4 items-center justify-center rounded-full bg-late px-1 text-[10px] font-semibold leading-4 text-white">{activeCount}</span>}
         </button>
@@ -80,17 +80,17 @@ export function FilterRow({ neighborhoodNames, search, onSearch }: { neighborhoo
           onClick: ({ key }) => update({ range: Number(key) as RangePreset }),
         }}
       >
-        <button type="button" className="inline-flex shrink-0 cursor-pointer items-center gap-2 rounded-full border border-line bg-white px-3.5 py-2.5 text-[13px] hover:bg-well">
-          <Icon src={calendarIcon} size={16} />
+        <button type="button" className="inline-flex shrink-0 cursor-pointer items-center gap-2 rounded-full border border-line bg-surface px-3.5 py-2.5 text-[13px] hover:bg-well">
+          <Icon src={calendarIcon} size={16} className="icon-mono" />
           <span className="font-medium text-ink-2">Move-out</span>
           <span className="font-semibold text-ink">{rangeLabel}</span>
-          <Icon src={chevDownSm} size={14} />
+          <Icon src={chevDownSm} size={14} className="icon-mono" />
         </button>
       </Dropdown>
       <FilterChip icon={homeOutline} label="Step" options={STEPS} value={filters.steps} onChange={(steps) => update({ steps })} />
       <div className="min-w-px flex-1" />
-      <label className="flex h-10 w-[280px] shrink-0 items-center gap-2 rounded-full border border-line bg-white px-3.5 focus-within:border-primary-300">
-        <Icon src={searchIcon} size={16} />
+      <label className="flex h-10 w-[280px] shrink-0 items-center gap-2 rounded-full border border-line bg-surface px-3.5 focus-within:border-primary-300">
+        <Icon src={searchIcon} size={16} className="icon-mono" />
         <input
           type="search"
           value={search}

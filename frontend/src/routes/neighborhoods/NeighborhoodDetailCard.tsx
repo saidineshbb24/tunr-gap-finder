@@ -45,7 +45,7 @@ export function NeighborhoodDetailCard({
   const turnCount = n.open_late_or_at_risk;
 
   return (
-    <section className="flex w-full flex-col gap-5 rounded-3xl bg-white px-6 py-[22px] shadow-card">
+    <section className="flex w-full flex-col gap-5 rounded-3xl bg-surface px-6 py-[22px] shadow-card">
       <div className="flex w-full items-center gap-3.5">
         <span className="flex size-12 shrink-0 items-center justify-center rounded-full bg-icon-gradient">
           <Icon src={pinWhite} size={22} />

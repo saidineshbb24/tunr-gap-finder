@@ -27,7 +27,7 @@ export function FilterChip<V extends string>({ icon, label, options, value, onCh
     <Dropdown
       trigger={["click"]}
       popupRender={() => (
-        <div className="flex min-w-48 flex-col gap-1 rounded-2xl border border-line-soft bg-white p-2 shadow-pop">
+        <div className="flex min-w-48 flex-col gap-1 rounded-2xl border border-line-soft bg-surface p-2 shadow-pop">
           <label className="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-1.5 text-[13px] font-semibold text-ink hover:bg-well">
             <Checkbox checked={all} indeterminate={!all && value.length > 0} onChange={() => onChange([])} />
             All {label.toLowerCase()}s
@@ -42,11 +42,11 @@ export function FilterChip<V extends string>({ icon, label, options, value, onCh
         </div>
       )}
     >
-      <button type="button" className="inline-flex shrink-0 cursor-pointer items-center gap-2 rounded-full border border-line bg-white px-3.5 py-2.5 text-[13px] hover:bg-well">
-        <Icon src={icon} size={16} />
+      <button type="button" className="inline-flex shrink-0 cursor-pointer items-center gap-2 rounded-full border border-line bg-surface px-3.5 py-2.5 text-[13px] hover:bg-well">
+        <Icon src={icon} size={16} className="icon-mono" />
         <span className="font-medium text-ink-2">{label}</span>
         <span className="font-semibold text-ink">{summary}</span>
-        <Icon src={chevDownSm} size={14} />
+        <Icon src={chevDownSm} size={14} className="icon-mono" />
       </button>
     </Dropdown>
   );

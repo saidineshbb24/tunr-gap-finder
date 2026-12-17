@@ -43,8 +43,8 @@ export function SegmentedTabs<K extends string>({
                 ? tone === "primary"
                   ? "bg-primary-gradient text-white shadow-[0_4px_12px_-2px_#2663eb4d]"
                   : tone === "dark"
-                    ? "bg-ink text-white"
-                    : "bg-white text-ink shadow-[0_1px_3px_0_#0f172914]"
+                    ? "bg-solid text-white"
+                    : "bg-surface text-ink shadow-[0_1px_3px_0_#0f172914] dark:bg-[#2a2e3d]"
                 : big
                   ? "text-ink-2 hover:text-ink"
                   : "text-muted hover:text-ink",

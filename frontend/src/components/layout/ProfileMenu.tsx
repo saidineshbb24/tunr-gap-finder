@@ -62,7 +62,7 @@ export function ProfileMenu() {
       open={open}
       onOpenChange={setOpen}
       popupRender={() => (
-        <div role="menu" aria-label="Profile" className="flex w-56 flex-col rounded-2xl bg-white p-1.5 shadow-card">
+        <div role="menu" aria-label="Profile" className="flex w-56 flex-col rounded-2xl bg-surface p-1.5 shadow-card">
           <div className="px-2.5 pb-2 pt-1.5 text-sm font-semibold text-ink">{DEMO_MANAGER.name}</div>
           <div className="mx-1 mb-1 h-px bg-line" />
           {/* No settings screen is designed yet, so the row shows but cannot be clicked. */}
@@ -76,7 +76,7 @@ export function ProfileMenu() {
         aria-label={`Signed in as ${DEMO_MANAGER.name}. Open profile menu`}
         aria-haspopup="menu"
         aria-expanded={open}
-        className="ml-1.5 flex size-[42px] cursor-pointer items-center justify-center overflow-hidden rounded-full bg-avatar-gradient ring-2 ring-white"
+        className="ml-1.5 flex size-[42px] cursor-pointer items-center justify-center overflow-hidden rounded-full bg-avatar-gradient ring-2 ring-surface"
       >
         <Icon src={userIcon} size={22} />
       </button>

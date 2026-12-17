@@ -4,7 +4,7 @@
  */
 export function AmbientBackdrop() {
   return (
-    <div aria-hidden className="pointer-events-none fixed inset-0 -z-10 overflow-hidden bg-linear-to-b from-[#f8faff] to-[#eef2f8]">
+    <div aria-hidden className="pointer-events-none fixed inset-0 -z-10 overflow-hidden bg-linear-to-b from-[#f8faff] to-[#eef2f8] dark:from-[#0b0d14] dark:to-[#0e1019]">
       <div
         className="orb orb-a left-[5%] top-[-25vh] h-[70vh] w-[70vh]"
         style={{ background: "radial-gradient(circle at center, rgba(96,165,250,0.22) 0%, rgba(96,165,250,0) 70%)" }}

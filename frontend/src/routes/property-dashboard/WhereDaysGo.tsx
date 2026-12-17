@@ -8,38 +8,54 @@ import { COMPONENT_LABEL } from "@/utils/format";
 const SIZE = 220;
 const STROKE = 28;
 const R = (SIZE - STROKE) / 2;
-const C = 2 * Math.PI * R;
+const MID = SIZE / 2;
 
 type Slice = { component: Component; days: number };
 
+/** Point on the ring at a fraction of the way round, from 12 o'clock clockwise. */
+function at(fraction: number): string {
+  const a = fraction * 2 * Math.PI - Math.PI / 2;
+  return `${MID + R * Math.cos(a)} ${MID + R * Math.sin(a)}`;
+}
+
+/**
+ * One open arc per slice. Dashed circles are closed paths, and where the last dash meets the start
+ * the browser draws a join across the seam, which shows as a notch at 12 o'clock.
+ */
+function arcPath(from: number, to: number): string {
+  const large = to - from > 0.5 ? 1 : 0;
+  return `M ${at(from)} A ${R} ${R} 0 ${large} 1 ${at(to)}`;
+}
+
 /** Donut of every own component. Starts at 12 o'clock and runs clockwise, largest first. */
 function Donut({ slices, total, onPick }: { slices: Slice[]; total: number; onPick: (c: Component) => void }) {
-  let offset = 0;
+  let start = 0;
   return (
     <div className="relative shrink-0" style={{ width: SIZE, height: SIZE }}>
-      <svg width={SIZE} height={SIZE} viewBox={`0 0 ${SIZE} ${SIZE}`} role="img" aria-label={`${Math.round(total)} days lost`} className="-rotate-90">
-        <circle cx={SIZE / 2} cy={SIZE / 2} r={R} fill="none" stroke="currentColor" strokeWidth={STROKE} className="text-track" />
+      <svg width={SIZE} height={SIZE} viewBox={`0 0 ${SIZE} ${SIZE}`} role="img" aria-label={`${Math.round(total)} days lost`}>
+        <circle cx={MID} cy={MID} r={R} fill="none" stroke="currentColor" strokeWidth={STROKE} className="text-track" />
         {slices.map((s) => {
-          const len = (s.days / total) * C;
-          const dash = (
-            <circle
-              key={s.component}
-              cx={SIZE / 2}
-              cy={SIZE / 2}
-              r={R}
-              fill="none"
-              stroke={componentColor[s.component]}
-              strokeWidth={STROKE}
-              strokeDasharray={`${len} ${C - len}`}
-              strokeDashoffset={-offset}
-              className="cursor-pointer transition-opacity hover:opacity-80"
-              onClick={() => onPick(s.component)}
-            >
-              <title>{`${COMPONENT_LABEL[s.component]}: ${Math.round(s.days)} d`}</title>
+          const from = start;
+          const to = from + s.days / total;
+          start = to;
+          const common = {
+            fill: "none",
+            stroke: componentColor[s.component],
+            strokeWidth: STROKE,
+            className: "cursor-pointer transition-opacity hover:opacity-80",
+            onClick: () => onPick(s.component),
+          };
+          const title = <title>{`${COMPONENT_LABEL[s.component]}: ${Math.round(s.days)} d`}</title>;
+          // A single slice is the whole ring; an arc cannot start and end at the same point.
+          return slices.length === 1 ? (
+            <circle key={s.component} cx={MID} cy={MID} r={R} {...common}>
+              {title}
             </circle>
+          ) : (
+            <path key={s.component} d={arcPath(from, Math.min(to, 1))} {...common}>
+              {title}
+            </path>
           );
-          offset += len;
-          return dash;
         })}
       </svg>
       <span className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center">

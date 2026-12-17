@@ -48,12 +48,12 @@ export function AnswerCard({ res, onOpenLink }: { res: AskResponse; onOpenLink: 
                 key={i}
                 type="button"
                 onClick={() => onOpenLink(link)}
-                className="flex w-full cursor-pointer items-center gap-2 rounded-[14px] bg-white px-3 py-[9px] hover:bg-primary-100/40"
+                className="flex w-full cursor-pointer items-center gap-2 rounded-[14px] bg-surface px-3 py-[9px] hover:bg-primary-100/40"
               >
                 {body}
               </button>
             ) : (
-              <div key={i} className="flex w-full items-center gap-2 rounded-[14px] bg-white px-3 py-[9px]">
+              <div key={i} className="flex w-full items-center gap-2 rounded-[14px] bg-surface px-3 py-[9px]">
                 {body}
               </div>
             );
@@ -68,7 +68,7 @@ export function AnswerCard({ res, onOpenLink }: { res: AskResponse; onOpenLink: 
               key={l.id}
               type="button"
               onClick={() => onOpenLink(l)}
-              className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-primary-200 bg-white py-1.5 pl-3 pr-2.5 text-xs font-semibold text-primary hover:bg-primary-100/40"
+              className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-primary-200 bg-surface py-1.5 pl-3 pr-2.5 text-xs font-semibold text-primary hover:bg-primary-100/40"
             >
               {l.label}
               <Icon src={arrowBlue} size={13} />
@@ -79,7 +79,7 @@ export function AnswerCard({ res, onOpenLink }: { res: AskResponse; onOpenLink: 
 
       {tables.length > 0 && (
         <button type="button" role="switch" aria-checked={showData} onClick={() => setShowData((v) => !v)} className="flex cursor-pointer items-center gap-2.5 self-start">
-          <span className={cx("relative h-5 w-[34px] shrink-0 rounded-full transition-colors", showData ? "bg-primary" : "bg-[#cbd5e1]")} aria-hidden>
+          <span className={cx("relative h-5 w-[34px] shrink-0 rounded-full transition-colors", showData ? "bg-primary" : "bg-[#cbd5e1] dark:bg-[#323748]")} aria-hidden>
             <span className={cx("absolute top-0.5 size-4 rounded-full bg-white shadow-[0_1px_2px_0_#0f172933] transition-[left]", showData ? "left-4" : "left-0.5")} />
           </span>
           <span className="text-[13px] font-medium text-ink-2">Show the data as a table</span>
@@ -90,7 +90,7 @@ export function AnswerCard({ res, onOpenLink }: { res: AskResponse; onOpenLink: 
         tables.map((t, i) => (
           <div key={i} className="flex flex-col gap-1.5">
             <p className="text-[11px] font-semibold text-muted">{t.label}</p>
-            <div className="overflow-x-auto rounded-[14px] bg-white">
+            <div className="overflow-x-auto rounded-[14px] bg-surface">
               <table className="w-full text-left text-xs">
                 <thead>
                   <tr className="text-muted">

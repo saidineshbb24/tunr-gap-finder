@@ -3,15 +3,18 @@ import sparkleBlue from "@/assets/turn-detail/sparkle-blue.svg";
 import { useAsk } from "@/components/assistant/AskContext";
 import { Icon, IconCircle } from "@/components/ui/IconCircle";
 import type { TurnDetail } from "@/types/turn.type";
-import { explain, nextStep } from "./model";
+import { explain, nextStep, pastTurns } from "./model";
 
 /**
- * "Why is this late?" (TRD 12.2 O4a). Until the explainer endpoint is wired, the card shows the template adapter's
- * text, built only from this turn's engine numbers, and says so; it is not labelled as AI output.
+ * Past turns card. The days-lost card already says where this turn lost its days, so this one adds what the unit's
+ * earlier turns show (design extension `unit_history`, built from engine counts only). If the backend does not send a
+ * history yet, it falls back to the "Why is this late?" template text (TRD 12.2 O4a). Not labelled as AI output.
  */
 export const WhyLateCard = forwardRef<HTMLElement, { turn: TurnDetail }>(function WhyLateCard({ turn }, ref) {
   const { ask } = useAsk();
-  const { summary, action } = explain(turn);
+  const history = pastTurns(turn);
+  const { summary, action } = history ?? explain(turn);
+  const source = history?.source ?? "Uses only this turn's engine numbers";
   const next = nextStep(turn);
   const contact = next?.resource_name;
   return (
@@ -25,11 +28,11 @@ export const WhyLateCard = forwardRef<HTMLElement, { turn: TurnDetail }>(functio
           <Icon src={sparkleBlue} size={20} />
         </IconCircle>
         <span className="flex-1" />
-        <span className="rounded-full bg-white px-3.5 py-[7px] text-xs font-semibold text-primary" title="Template text from the engine numbers. The AI explainer is not connected yet.">
-          Summary
+        <span className="rounded-full bg-surface px-3.5 py-[7px] text-xs font-semibold text-primary" title="Template text from the engine numbers. The AI explainer is not connected yet.">
+          {history ? "History" : "Summary"}
         </span>
       </div>
-      <h2 className="text-xl font-semibold text-white">Why is this late?</h2>
+      <h2 className="text-xl font-semibold text-white">{history ? "What past turns show" : "Why is this late?"}</h2>
       <p className="text-sm leading-[22px] text-[#eff6ff]">{summary}</p>
       {action && (
         <div className="flex flex-col gap-1 rounded-2xl border border-white/30 bg-white/16 px-4 py-3 font-semibold">
@@ -38,12 +41,12 @@ export const WhyLateCard = forwardRef<HTMLElement, { turn: TurnDetail }>(functio
         </div>
       )}
       <div className="mt-auto flex items-center gap-3">
-        <p className="flex-1 text-xs text-primary-100">Uses only this turn&apos;s engine numbers</p>
+        <p className="flex-1 text-xs text-primary-100">{source}</p>
         {contact && next ? (
           <button
             type="button"
             onClick={() => ask(`Draft a message to ${contact} about ${next.step} on ${turn.unit_code}.`)}
-            className="shrink-0 cursor-pointer rounded-full bg-white px-4 py-2 text-[13px] font-semibold text-primary hover:bg-primary-100"
+            className="shrink-0 cursor-pointer rounded-full bg-surface px-4 py-2 text-[13px] font-semibold text-primary hover:bg-primary-100"
           >
             Message {contact}
           </button>
@@ -51,7 +54,7 @@ export const WhyLateCard = forwardRef<HTMLElement, { turn: TurnDetail }>(functio
           <button
             type="button"
             onClick={() => ask(`Why is ${turn.unit_code} late?`)}
-            className="shrink-0 cursor-pointer rounded-full bg-white px-4 py-2 text-[13px] font-semibold text-primary hover:bg-primary-100"
+            className="shrink-0 cursor-pointer rounded-full bg-surface px-4 py-2 text-[13px] font-semibold text-primary hover:bg-primary-100"
           >
             Ask about this turn
           </button>

@@ -19,8 +19,8 @@ const HATCH = "repeating-linear-gradient(135deg, rgb(255 255 255 / 0.35) 0 3px, 
 
 /** Fill for one component. Overrun keeps the design's hatched blue; recovered days use the recovered colour. */
 function fill(component: Component, days: number): CSSProperties {
-  if (days < 0) return { backgroundColor: "#15803d", backgroundImage: HATCH };
-  if (component === "overrun") return { backgroundImage: `${HATCH}, linear-gradient(90deg, #60a5fa, ${componentColor.overrun})` };
+  if (days < 0) return { backgroundColor: "var(--color-ok)", backgroundImage: HATCH };
+  if (component === "overrun") return { backgroundImage: `${HATCH}, linear-gradient(90deg, var(--color-primary-300), ${componentColor.overrun})` };
   return { backgroundColor: componentColor[component] };
 }
 
@@ -138,7 +138,7 @@ export function DaysLostCard({ turn, onSelectStep }: Props) {
           </div>
           <Link
             to={`/resources?${scorecardSearch.toString()}`}
-            className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-primary-200 bg-white py-[7px] pl-3.5 pr-3 text-xs font-semibold text-primary hover:bg-primary-100/40"
+            className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-primary-200 bg-surface py-[7px] pl-3.5 pr-3 text-xs font-semibold text-primary hover:bg-primary-100/40"
           >
             Scorecard
             <Icon src={arrowRightUpBlue} size={13} />

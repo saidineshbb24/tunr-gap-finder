@@ -1,5 +1,5 @@
 import { lazy, Suspense } from "react";
-import { BrowserRouter, Navigate, Route, Routes, useLocation } from "react-router-dom";
+import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
 import { AppShell } from "@/components/layout/AppShell";
 import { AppGate } from "@/components/loading/AppGate";
 
@@ -10,12 +10,7 @@ const TurnDetail = lazy(() => import("@/routes/TurnDetail"));
 const Resources = lazy(() => import("@/routes/Resources"));
 const Money = lazy(() => import("@/routes/Money"));
 const Splash = lazy(() => import("@/routes/Splash"));
-
-/** No turn list screen is designed yet; "Turns" opens the action table on the dashboard. */
-function TurnsRedirect() {
-  const { search } = useLocation();
-  return <Navigate to={{ pathname: "/", search, hash: "turns" }} replace />;
-}
+const Turns = lazy(() => import("@/routes/Turns"));
 
 export default function App() {
   return (
@@ -32,7 +27,7 @@ export default function App() {
           >
             <Route index element={<PropertyDashboard />} />
             <Route path="neighborhoods" element={<Neighborhoods />} />
-            <Route path="turns" element={<TurnsRedirect />} />
+            <Route path="turns" element={<Turns />} />
             <Route path="turns/:turnId" element={<TurnDetail />} />
             <Route path="resources" element={<Resources />} />
             <Route path="money" element={<Money />} />

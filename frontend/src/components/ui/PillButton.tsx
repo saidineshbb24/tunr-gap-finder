@@ -3,9 +3,9 @@ import { cx } from "./cx";
 
 const VARIANT = {
   primary: "bg-primary-gradient text-white shadow-primary hover:brightness-105",
-  outline: "border border-line bg-white text-ink hover:bg-well",
+  outline: "border border-line bg-surface text-ink hover:bg-well",
   soft: "bg-canvas text-ink hover:bg-line",
-  link: "border border-primary-200 bg-white text-primary hover:bg-primary-100/40",
+  link: "border border-primary-200 bg-surface text-primary hover:bg-primary-100/40",
 } as const;
 
 interface Props extends ButtonHTMLAttributes<HTMLButtonElement> {

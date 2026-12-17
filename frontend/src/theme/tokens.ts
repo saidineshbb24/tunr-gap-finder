@@ -26,11 +26,14 @@ export const colors = {
   amber: "#f59e0b",
 } as const;
 
-/** Component colours used across S1, S2, S3 and S5 legends. */
+/**
+ * Component colours used across S1, S2, S3 and S5 legends. CSS variables (index.css) so the dark theme can
+ * re-tint them; the light values are the same as before (primary, amber, ink, subtle).
+ */
 export const componentColor = {
-  overrun: colors.primary,
-  late_start: colors.amber,
-  late_assignment: colors.ink,
-  other: colors.subtle,
-  carried_over: colors.subtle,
+  overrun: "var(--color-comp-overrun)",
+  late_start: "var(--color-comp-late-start)",
+  late_assignment: "var(--color-comp-late-assignment)",
+  other: "var(--color-comp-other)",
+  carried_over: "var(--color-comp-other)",
 } as const;

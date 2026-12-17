@@ -10,7 +10,7 @@ type DeltaTone = "bad" | "good" | "neutral";
 const DELTA: Record<DeltaTone, string> = {
   bad: "bg-late-bg text-late",
   good: "bg-ok-bg text-ok",
-  neutral: "bg-[#f1f5f9] text-ink-3",
+  neutral: "bg-[#f1f5f9] text-ink-3 dark:bg-[#232735]",
 };
 
 /** A KPI number that eases to its new value when filters change (instant under reduced motion). */
@@ -69,7 +69,7 @@ function Tile({
       type="button"
       onClick={onClick}
       title={title}
-      className={cx("group flex min-w-0 flex-1 flex-col gap-3.5 rounded-3xl bg-white py-5 pl-[22px] pr-5 text-left shadow-card tabular-nums transition-[transform,box-shadow] duration-200 ease-out focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary motion-reduce:transition-none", onClick ? "cursor-pointer hover:-translate-y-0.5 hover:shadow-pop" : "cursor-default")}
+      className={cx("group flex min-w-0 flex-1 flex-col gap-3.5 rounded-3xl bg-surface py-5 pl-[22px] pr-5 text-left shadow-card tabular-nums transition-[transform,box-shadow] duration-200 ease-out focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary motion-reduce:transition-none", onClick ? "cursor-pointer hover:-translate-y-0.5 hover:shadow-pop" : "cursor-default")}
     >
       <div className="flex w-full items-start">
         <div className="flex min-w-0 flex-1 flex-col gap-2">

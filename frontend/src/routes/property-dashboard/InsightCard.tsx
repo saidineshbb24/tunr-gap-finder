@@ -23,7 +23,7 @@ export function InsightCard({ insights }: { insights: Insight[] }) {
           <Icon src={lightbulb} size={20} />
         </IconCircle>
         <div className="flex-1" />
-        <span className="rounded-full bg-white px-3.5 py-[7px] text-xs font-semibold text-primary">
+        <span className="rounded-full bg-surface px-3.5 py-[7px] text-xs font-semibold text-primary">
           Insight {idx + 1} of {insights.length}
         </span>
       </div>
@@ -38,7 +38,7 @@ export function InsightCard({ insights }: { insights: Insight[] }) {
               aria-label={`Show insight ${k + 1}`}
               aria-current={k === idx}
               onClick={() => setI(k)}
-              className={cx("h-1 w-9 cursor-pointer rounded-sm", k === idx ? "bg-white" : "bg-white/35 hover:bg-white/60")}
+              className={cx("h-1 w-9 cursor-pointer rounded-sm", k === idx ? "bg-surface" : "bg-white/35 hover:bg-white/60")}
             />
           ))}
         </div>

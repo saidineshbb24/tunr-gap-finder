@@ -34,6 +34,9 @@ function wallClock(value: string | null | undefined): Dayjs | undefined {
 /** Override form: date and reason, both required (TRD 11.4). The server rejects a date before the data date. */
 export function OverrideModal({ step, asOf, onCancel, onSave }: Props) {
   const [form] = Form.useForm<Values>();
+  const reason = Form.useWatch("reason", form);
+  const date = Form.useWatch("date", form);
+  const canSave = !!date && !!reason?.trim();
 
   useEffect(() => {
     if (!step) return;
@@ -54,6 +57,7 @@ export function OverrideModal({ step, asOf, onCancel, onSave }: Props) {
       title={step ? `Set a plan date for ${step.step}` : ""}
       okText="Save plan date"
       onOk={submit}
+      okButtonProps={{ disabled: !canSave }}
       onCancel={onCancel}
       destroyOnHidden
       width={460}

@@ -1,12 +1,11 @@
 // S1 Property dashboard (TRD 11.2), built from Figma frame "04 · Property dashboard".
 import { useEffect, useRef, useState } from "react";
-import { useLocation, useSearchParams } from "react-router-dom";
+import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { useMoney } from "@/api/money";
 import { usePropertySummary, usePropertyTurns, useProperties } from "@/api/property";
 import { DashboardSkeleton } from "@/components/loading/DashboardSkeleton";
-import { AmbientBackdrop } from "@/components/layout/AmbientBackdrop";
 import { ErrorState } from "@/components/ui/States";
-import { useFilters } from "@/hooks/useFilters";
+import { useFilterSearch, useFilters } from "@/hooks/useFilters";
 import type { Component, TurnStatus } from "@/types/common.type";
 import { ActionTable, type ActionTab, PAGE_SIZE, TAB_STATUS } from "./property-dashboard/ActionTable";
 import { DaysLostPerMonth } from "./property-dashboard/DaysLostPerMonth";
@@ -25,6 +24,8 @@ export default function PropertyDashboard() {
   // The same query (and cache entry) as the action table's first page with no tab or filter, so no extra request.
   const needAction = usePropertyTurns(filters, { status: TAB_STATUS.all, openOnly: true, sort: "slip_desc", page: 1, size: PAGE_SIZE });
   const { hash } = useLocation();
+  const navigate = useNavigate();
+  const keep = useFilterSearch();
   const tableRef = useRef<HTMLElement>(null);
   const [tab, setTab] = useState<ActionTab>("all");
   const [search, setSearch] = useState("");
@@ -56,7 +57,7 @@ export default function PropertyDashboard() {
   const s = summary.data;
   const propertyName = properties.data?.properties.find((p) => p.property_code === filters.property)?.name ?? filters.property;
 
-  // "Turns" in the nav and insight links land on #turns.
+  // Insight links land on #turns.
   useEffect(() => {
     if (hash === "#turns" && s) tableRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [hash, s]);
@@ -70,13 +71,8 @@ export default function PropertyDashboard() {
   // /properties gives the data date every range ends on; without it nothing else can load.
   if (properties.error) return <ErrorState error={properties.error} onRetry={() => properties.refetch()} />;
   // isPending, not isLoading: the summary waits (disabled) until the data date is known, and must show the skeleton meanwhile.
-  if (!filters.ready || summary.isPending)
-    return (
-      <>
-        <AmbientBackdrop />
-        <DashboardSkeleton />
-      </>
-    );
+  // The shell already draws the ambient backdrop, so the skeleton does not add its own.
+  if (!filters.ready || summary.isPending) return <DashboardSkeleton />;
   if (summary.error || !s) return <ErrorState error={summary.error} onRetry={() => summary.refetch()} />;
 
   // The neighborhood list must not shrink when a neighborhood filter is applied.
@@ -84,8 +80,6 @@ export default function PropertyDashboard() {
 
   return (
     <>
-      {/* Slow drifting blue, pink and purple glow behind the page. */}
-      <AmbientBackdrop />
       <WelcomeBanner
         propertyName={propertyName}
         tiles={s.tiles}
@@ -95,7 +89,7 @@ export default function PropertyDashboard() {
         rentPerDay={money.data?.rent_per_day}
         needAction={needAction.data?.pagination.total}
         needActionFailed={needAction.isError && !needAction.data}
-        onReviewAtRisk={() => showTable("at_risk")}
+        onReviewAtRisk={() => navigate(`/turns${keep ? `${keep}&` : "?"}status=attention`)}
       />
       <FilterRow neighborhoodNames={allNeighborhoods} search={search} onSearch={setSearch} />
       <div className="w-full animate-rise motion-reduce:animate-none">

@@ -48,7 +48,7 @@ export function DaysLostPerMonth({ months }: { months: Month[] }) {
           <span className="inline-flex items-center gap-2 rounded-full bg-canvas py-1.5 pl-4 pr-1.5 text-[13px] font-medium text-ink">
             Last 6 months
             <IconCircle size={28} variant="white">
-              <Icon src={arrowDownS} size={15} />
+              <Icon src={arrowDownS} size={15} className="icon-mono" />
             </IconCircle>
           </span>
         }
@@ -81,10 +81,10 @@ export function DaysLostPerMonth({ months }: { months: Month[] }) {
                 >
                   <div className="absolute w-full rounded-2xl bg-well" style={{ top: TRACK_TOP, height: base - TRACK_TOP }} />
                   <div
-                    className={cx("absolute w-full rounded-[14px] transition-colors", isSel ? "bg-primary" : "bg-[#e6e9ee] hover:bg-primary-200")}
+                    className={cx("absolute w-full rounded-[14px] transition-colors", isSel ? "bg-primary" : "bg-[#e6e9ee] hover:bg-primary-200 dark:bg-[#262a38]")}
                     style={{ top: base - h, height: h }}
                   />
-                  {isSel && <span className="absolute size-3 rounded-full border-2 border-white bg-[#7c3aed]" style={{ top: base - h - 6 }} />}
+                  {isSel && <span className="absolute size-3 rounded-full border-2 border-surface bg-[#7c3aed]" style={{ top: base - h - 6 }} />}
                   <span className="absolute text-[13px] font-medium text-ink-2" style={{ top: base + 8 }}>{dayjs(m.month).format("MMM")}</span>
                 </button>
               );
@@ -106,7 +106,7 @@ function MonthTooltip({ m, index, count, max, base }: { m: Month; index: number;
   const top = Math.max(0, base - (m.days / max) * base - 20);
   return (
     <div
-      className="pointer-events-none absolute z-10 hidden flex-col gap-2 whitespace-nowrap rounded-2xl sm:flex border border-line-soft bg-white px-4 py-3.5 shadow-pop"
+      className="pointer-events-none absolute z-10 hidden flex-col gap-2 whitespace-nowrap rounded-2xl sm:flex border border-line-soft bg-surface px-4 py-3.5 shadow-pop"
       style={{ left: center, top, transform: leftSide ? "translateX(calc(-100% - 46px))" : "translateX(46px)" }}
     >
       <MonthRows m={m} />

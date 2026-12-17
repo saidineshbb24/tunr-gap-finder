@@ -15,19 +15,19 @@ export function RangePicker({ look = "circle" }: { look?: "circle" | "calendar" 
   return (
     <Dropdown trigger={["click"]} menu={{ items, selectable: true, selectedKeys: [String(filters.range)], onClick: ({ key }) => update({ range: Number(key) as RangePreset }) }}>
       {look === "circle" ? (
-        <button type="button" className="inline-flex shrink-0 cursor-pointer items-center gap-2 rounded-full border border-line bg-white py-1.5 pl-[18px] pr-2 text-sm font-medium text-ink hover:bg-well">
+        <button type="button" className="inline-flex shrink-0 cursor-pointer items-center gap-2 rounded-full border border-line bg-surface py-1.5 pl-[18px] pr-2 text-sm font-medium text-ink hover:bg-well">
           Last {filters.range} days
           <IconCircle size={32}>
-            <Icon src={chevDown} size={16} />
+            <Icon src={chevDown} size={16} className="icon-mono" />
           </IconCircle>
         </button>
       ) : (
-        <button type="button" className="inline-flex shrink-0 cursor-pointer items-center gap-2.5 rounded-full border border-line bg-white py-1.5 pl-2 pr-4 text-sm font-medium text-ink hover:bg-well">
+        <button type="button" className="inline-flex shrink-0 cursor-pointer items-center gap-2.5 rounded-full border border-line bg-surface py-1.5 pl-2 pr-4 text-sm font-medium text-ink hover:bg-well">
           <IconCircle size={32}>
-            <Icon src={calendarIcon} size={16} />
+            <Icon src={calendarIcon} size={16} className="icon-mono" />
           </IconCircle>
           Last {filters.range} days
-          <Icon src={chevDownSm} size={14} />
+          <Icon src={chevDownSm} size={14} className="icon-mono" />
         </button>
       )}
     </Dropdown>

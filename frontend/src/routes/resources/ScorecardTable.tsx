@@ -138,7 +138,7 @@ export function ScorecardTable({ rows, toneOf, sort, onSort, onOpen, loading, em
               className="flex items-center gap-2.5"
               title={`Late start ${formatDays(r.avg_late_start)}, overrun ${formatDays(r.avg_overrun)}. Manager-owned ${formatDays(r.avg_manager_owned_days)} (not counted)`}
             >
-              {w > 0 && <div className={cx("h-2.5 shrink-0 rounded-[5px]", high ? "bg-ink" : "bg-[#cbd5e1]")} style={{ width: Math.max(w, 4) }} aria-hidden />}
+              {w > 0 && <div className={cx("h-2.5 shrink-0 rounded-[5px]", high ? "bg-solid" : "bg-[#cbd5e1] dark:bg-[#323748]")} style={{ width: Math.max(w, 4) }} aria-hidden />}
               <span className={cx("text-[13px] text-ink", high && "font-semibold")}>{formatDays(own)}</span>
             </div>
           );
@@ -162,7 +162,7 @@ export function ScorecardTable({ rows, toneOf, sort, onSort, onOpen, loading, em
           >
             <button type="button" className="inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-full bg-canvas py-2 pl-3.5 pr-2.5 text-[13px] font-medium text-ink hover:bg-line">
               Sort: {SORT_LABEL[sort.key]}
-              <Icon src={chevDown} size={14} />
+              <Icon src={chevDown} size={14} className="icon-mono" />
             </button>
           </Dropdown>
         }

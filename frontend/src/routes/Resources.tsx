@@ -78,8 +78,8 @@ export default function Resources() {
         title="Resources"
         subtitle="How fast each technician and vendor starts and finishes, against the step's usual time."
         actions={
-          <label className="flex h-[42px] w-[260px] items-center gap-2 rounded-full border border-line bg-white px-3.5 focus-within:border-primary-300">
-            <Icon src={searchIcon} size={16} />
+          <label className="flex h-[42px] w-[260px] items-center gap-2 rounded-full border border-line bg-surface px-3.5 focus-within:border-primary-300">
+            <Icon src={searchIcon} size={16} className="icon-mono" />
             <input
               type="search"
               value={search}
@@ -96,13 +96,13 @@ export default function Resources() {
         <SegmentedTabs
           ariaLabel="Step"
           tone="dark"
-          className="bg-white! p-[5px]!"
+          className="bg-surface! p-[5px]!"
           options={STEP_OPTIONS}
           value={stepTab}
           onChange={(k) => update({ steps: k === "all" ? [] : [k] })}
         />
         <div className="flex-1" />
-        <SegmentedTabs ariaLabel="Resource type" className="bg-[#e9ecf1]!" options={TYPE_OPTIONS} value={typeTab} onChange={setType} />
+        <SegmentedTabs ariaLabel="Resource type" className="bg-[#e9ecf1]! dark:bg-[#1b1e2a]!" options={TYPE_OPTIONS} value={typeTab} onChange={setType} />
         <RangePicker look="calendar" />
       </div>
 

@@ -30,11 +30,11 @@ export default function Splash({ onLaunch }: { onLaunch?: () => void }) {
         <FloatCard className="left-[calc(50%-470px)] top-[calc(50%-276px)]" rotate={-4} circle="bg-risk-bg" icon={timeAmber} title="+6.0 days" detail="LK-214 predicted slip" />
         <FloatCard className="left-[calc(50%+285px)] top-[calc(50%-292px)]" rotate={4} circle="bg-primary-100" icon={layoutGridBlue} title="Flooring overrun" detail="Root step · 4.0 of 6.0 days" />
         <FloatCard className="left-[calc(50%-493px)] top-[calc(50%+178px)]" rotate={3} circle="bg-ok-bg" icon={checkGreen} title="On track" detail="PR-112 move-in ready Tue 15 Dec" />
-        <FloatCard className="left-[calc(50%+280px)] top-[calc(50%+178px)]" rotate={-3} circle="bg-[#ede9fe]" icon={calendarViolet} title="Move-in ready" detail="Sat 19 Dec · planned" />
+        <FloatCard className="left-[calc(50%+280px)] top-[calc(50%+178px)]" rotate={-3} circle="bg-[#ede9fe] dark:bg-[#2b2552]" icon={calendarViolet} title="Move-in ready" detail="Sat 19 Dec · planned" />
       </div>
 
       <main className="relative flex flex-col items-center gap-5.5 px-6 text-center">
-        <LogoMark size={112} radius={33.6} icon={homeLogo52} iconSize={52} shadow="0 24.64px 56px -13.44px #2663eb59" />
+        <LogoMark size={80} radius={24} icon={homeLogo52} iconSize={36} shadow="0 17.6px 40px -9.6px #2663eb59" />
         <div className="flex flex-col items-center gap-3">
           <h1 className="text-[56px] font-semibold leading-[1.2] tracking-[-1.96px] text-ink">
             Turn <span className="text-gradient">Gap</span> Finder

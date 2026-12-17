@@ -8,7 +8,7 @@ import glowTop from "@/assets/loading/glow-top.svg";
  */
 export function GlowBackdrop() {
   return (
-    <div aria-hidden className="pointer-events-none absolute inset-0 overflow-hidden bg-linear-to-b from-[#f8faff] to-[#eef2f8]">
+    <div aria-hidden className="pointer-events-none absolute inset-0 overflow-hidden bg-linear-to-b from-[#f8faff] to-[#eef2f8] dark:from-[#0b0d14] dark:to-[#0e1019]">
       <div className="absolute left-[calc(50%-400px)] top-[-180px] h-[520px] w-[620px]">
         <div className="absolute inset-[-38.46%_-32.26%]"><img src={glowTop} alt="" className="block size-full max-w-none" /></div>
       </div>

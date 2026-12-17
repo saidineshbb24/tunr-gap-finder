@@ -25,17 +25,17 @@ function withParam(search: string, key: string, value: string) {
 function LoadingBody() {
   return (
     <div className="flex w-full flex-col gap-4 lg:flex-row" aria-busy="true" aria-label="Loading neighborhoods">
-      <div className="flex w-full flex-col gap-2.5 rounded-3xl bg-white p-5 shadow-card lg:w-[400px]">
+      <div className="flex w-full flex-col gap-2.5 rounded-3xl bg-surface p-5 shadow-card lg:w-[400px]">
         <Skeleton active paragraph={{ rows: 1 }} />
         {[0, 1, 2, 3].map((i) => (
           <div key={i} className="h-[120px] w-full animate-pulse rounded-[18px] bg-well" />
         ))}
       </div>
       <div className="flex min-w-0 flex-1 flex-col gap-4">
-        <div className="rounded-3xl bg-white p-6 shadow-card">
+        <div className="rounded-3xl bg-surface p-6 shadow-card">
           <Skeleton active avatar paragraph={{ rows: 6 }} />
         </div>
-        <div className="rounded-3xl bg-white p-6 shadow-card">
+        <div className="rounded-3xl bg-surface p-6 shadow-card">
           <Skeleton active paragraph={{ rows: 4 }} />
         </div>
       </div>
@@ -88,7 +88,7 @@ export default function Neighborhoods() {
       ) : isLoading || !data ? (
         <LoadingBody />
       ) : ranked.length === 0 || !selected ? (
-        <div className="rounded-3xl bg-white shadow-card">
+        <div className="rounded-3xl bg-surface shadow-card">
           <EmptyState text="No neighborhoods match these filters." onReset={reset} />
         </div>
       ) : (
