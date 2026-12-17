@@ -77,7 +77,7 @@ export function WelcomeBanner({
             👋
           </span>
         </p>
-        <h2 className="text-[30px] font-semibold leading-[1.15] tracking-[-0.9px] text-ink lg:text-[36px]">{headline}</h2>
+        <h2 className="shine-once text-[30px] font-semibold leading-[1.15] tracking-[-0.9px] text-ink lg:text-[36px]">{headline}</h2>
         <p className="line-clamp-2 max-w-[600px] text-[14px] leading-snug text-ink-3">
           {summary}
         </p>

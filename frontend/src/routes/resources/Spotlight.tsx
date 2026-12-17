@@ -14,7 +14,7 @@ export function Spotlight({ r, index, turnsHref }: { r: ResourceScore; index: nu
   const own = ownDaysPerJob(r);
   const sentence = [ratio != null ? `${ratio.toFixed(1)}x the step median.` : null, r.note].filter(Boolean).join(" ");
   return (
-    <Card className="flex min-w-0 flex-col gap-5 px-6 py-[22px]">
+    <Card glow className="flex min-w-0 flex-col gap-5 px-6 py-[22px]">
       <div className="flex items-center gap-3.5">
         <span
           className={cx("flex size-[52px] shrink-0 items-center justify-center rounded-full text-lg font-semibold text-white", index === 0 ? "bg-icon-gradient" : "bg-solid")}

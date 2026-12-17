@@ -11,6 +11,7 @@ import type { TurnStatus } from "@/types/common.type";
 import type { TurnListItem } from "@/types/property.type";
 import { formatDay } from "@/utils/format";
 import { turnReason } from "@/utils/turnReason";
+import { EnterItem } from "@/components/ui/EnterItem";
 
 const WEEKDAYS = ["Mo", "Tu", "We", "Th", "Fr", "Sa", "Su"];
 
@@ -128,7 +129,7 @@ export function MoveInCalendar({ filters }: { filters: Filters }) {
   };
 
   return (
-    <Card className="flex w-full xl:w-[420px] shrink-0 flex-col gap-4 self-stretch px-6 py-[22px]">
+    <Card glow className="flex w-full xl:w-[420px] shrink-0 flex-col gap-4 self-stretch px-6 py-[22px]">
       <div className="flex items-center">
         <div className="flex flex-1 flex-col gap-1">
           <h2 className="text-xl font-semibold text-ink">Move-in ready</h2>
@@ -216,7 +217,9 @@ export function MoveInCalendar({ filters }: { filters: Filters }) {
               </div>
               {selectedTurns.length ? (
                 <div className="-mx-1 flex flex-col gap-1">
-                  <TurnRow t={selectedTurns[0]} onOpen={openTurn} />
+                  <EnterItem key={selectedTurns[0].turn_id}>
+                    <TurnRow t={selectedTurns[0]} onOpen={openTurn} />
+                  </EnterItem>
                   {selectedTurns.length > 1 && <MoreButton count={selectedTurns.length - 1} onClick={() => setShowAll(true)} className="ml-1" />}
                 </div>
               ) : (
@@ -280,9 +283,11 @@ export function MoveInCalendar({ filters }: { filters: Filters }) {
             }
           >
             <ul className="-mx-1 flex max-h-[60vh] flex-col gap-1 overflow-y-auto">
-              {selectedTurns.map((t) => (
+              {selectedTurns.map((t, i) => (
                 <li key={t.turn_id}>
-                  <TurnRow t={t} onOpen={openTurn} />
+                  <EnterItem index={i}>
+                    <TurnRow t={t} onOpen={openTurn} />
+                  </EnterItem>
                 </li>
               ))}
             </ul>

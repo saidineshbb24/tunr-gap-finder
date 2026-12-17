@@ -75,7 +75,7 @@ export function WhereDaysGo({ items, insight, onPick }: { items: Slice[]; insigh
   const total = ranked.reduce((s, i) => s + i.days, 0);
 
   return (
-    <Card className="flex w-full xl:w-[392px] shrink-0 flex-col gap-5 self-stretch px-6 py-[22px]">
+    <Card glow className="flex w-full xl:w-[392px] shrink-0 flex-col gap-5 self-stretch px-6 py-[22px]">
       <CardHeader title="Where the days go" subtitle="Own days lost in range" />
       {ranked.length === 0 ? (
         <EmptyState text="No days lost in this range" />

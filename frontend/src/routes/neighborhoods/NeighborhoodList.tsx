@@ -1,3 +1,4 @@
+import { motion, useReducedMotion } from "motion/react";
 import { Dropdown } from "antd";
 import arrowDownSm from "@/assets/neighborhoods/arrow-down-s-sm.svg";
 import { cx } from "@/components/ui/cx";
@@ -99,6 +100,7 @@ export function NeighborhoodList({
   propertyUnits: number;
   propertyLatePct: number;
 }) {
+  const reduced = useReducedMotion();
   return (
     <section className="stagger flex w-full flex-col gap-2.5 rounded-3xl bg-surface px-4 pb-4 pt-5 shadow-card lg:w-[400px] lg:shrink-0">
       <div className="flex items-center pb-1.5 pl-2 pr-1">
@@ -123,8 +125,11 @@ export function NeighborhoodList({
           </button>
         </Dropdown>
       </div>
+      {/* layout: when the ranking changes, cards slide to their new place instead of jumping (instant under reduced motion). */}
       {items.map((n) => (
-        <Item key={n.name} n={n} selected={n.name === focus} propertyLatePct={propertyLatePct} onSelect={() => onFocus(n.name)} />
+        <motion.div key={n.name} layout={!reduced} transition={{ type: "spring", stiffness: 380, damping: 34 }}>
+          <Item n={n} selected={n.name === focus} propertyLatePct={propertyLatePct} onSelect={() => onFocus(n.name)} />
+        </motion.div>
       ))}
     </section>
   );
