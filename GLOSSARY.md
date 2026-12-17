@@ -46,15 +46,35 @@ _Avoid_: ready, complete, done (ambiguous without "move-in")
 The earliest moment a step could start, because every step before it has finished.
 _Avoid_: available date, release time
 
+**Open step**:
+A step that has started or is ready but has not finished.
+_Avoid_: active step, pending step
+
+**Offer pending**:
+A step offered to a vendor who has not yet accepted it. The days it waits are the manager's, not the vendor's.
+_Avoid_: unassigned, awaiting vendor
+
+**Working day**:
+One standard day of a property's operating hours, skipping weekends and holidays. Lags and gaps are counted in working days.
+_Avoid_: business day, calendar day (late is judged by calendar date)
+
+**Data date**:
+The moment the data runs to; everything is shown as of this moment.
+_Avoid_: today, now, as of date
+
 ## Plans and slippage
 
 **Planned finish**:
-When a step should finish, based on what similar homes took before, unless a manager has set it.
+When a step should finish in the original plan, based on what similar homes took before. A manager's override never changes it.
 _Avoid_: due date, target date, SLA
 
 **Override**:
-A planned finish set by a manager instead of the estimate.
+A date a manager sets for a step, shown as the manager's plan beside the original plan. It does not change slip or late status.
 _Avoid_: manual date, adjustment
+
+**Manager's plan**:
+The planned dates that follow from a manager's override, shown beside the original plan.
+_Avoid_: new plan, revised plan
 
 **Gap**:
 How many days later (or earlier) a step finished than its planned finish.
@@ -65,7 +85,7 @@ How many days later a whole turn becomes move-in ready than planned.
 _Avoid_: turn gap, overall delay
 
 **Late turn**:
-A turn that became move-in ready at least one day after plan, or is still in progress after its planned move-in ready has passed.
+A turn whose move-in ready calendar date is after its planned move-in ready date, or that is still in progress after its planned move-in ready date has passed.
 _Avoid_: delayed turn, overdue turn
 
 **At-risk turn**:
@@ -107,8 +127,8 @@ The largest of a step's own components (late assignment, late start or overrun).
 _Avoid_: root cause (that is the root step)
 
 **Root step**:
-The earlier step where carried-over days were first lost.
-_Avoid_: source step, culprit
+The step that lost the most days of its own in a turn; the earliest step wins a tie.
+_Avoid_: source step, culprit, first lost step
 
 **Insight**:
 A short, rule-based finding that points a manager at where days are being lost, with the number behind it.
