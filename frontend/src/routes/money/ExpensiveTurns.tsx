@@ -27,7 +27,7 @@ export function ExpensiveTurns({ filters, rent }: { filters: Filters; rent: numb
       {!turns ? (
         !q.error && <Skeleton active paragraph={{ rows: 4 }} />
       ) : turns.length === 0 ? (
-        <p className="text-[13px] text-muted">No late or at-risk turns in this range.</p>
+        <p className="text-[13px] text-muted">No turns needing attention or at risk in this range.</p>
       ) : (
         <ol className="flex flex-col">
           {turns.map((t, i) => (

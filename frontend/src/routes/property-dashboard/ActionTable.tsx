@@ -289,7 +289,7 @@ export function ActionTable({ filters, tab, onTab, counts, component, onClearCom
                 showSizeChanger: false,
               }
             }
-            locale={{ emptyText: <EmptyState text={search ? "No turns match your search" : active ? "No active turns in this range" : "No late or at-risk turns in this range"} onReset={search ? undefined : reset} /> }}
+            locale={{ emptyText: <EmptyState text={search ? "No turns match your search" : active ? "No active turns in this range" : "No turns needing attention or at risk in this range"} onReset={search ? undefined : reset} /> }}
           />
         </ConfigProvider>
       )}

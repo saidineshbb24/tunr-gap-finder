@@ -58,8 +58,8 @@ export function WelcomeBanner({
     : needYou == null
       ? "Checking your turns…"
       : needYou === 0
-        ? "No turns need action right now."
-        : `${count(needYou, "turn needs", "turns need")} action.`;
+        ? "No turns need your attention right now."
+        : `${count(needYou, "turn needs", "turns need")} your attention.`;
   // "Needs attention" is the status of open turns past their plan (runningLate); at risk are predicted to miss it.
   const parts = [runningLate > 0 && `${runningLate} ${runningLate === 1 ? "needs" : "need"} attention`, atRisk > 0 && `${atRisk} at risk`].filter(Boolean);
   const summary =

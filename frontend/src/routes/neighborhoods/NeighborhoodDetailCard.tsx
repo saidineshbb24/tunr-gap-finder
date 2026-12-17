@@ -107,7 +107,7 @@ export function NeighborhoodDetailCard({
 
         <div className="flex w-full flex-col gap-2 md:w-[300px] md:shrink-0">
           <h3 className="text-sm font-semibold text-ink">Biggest slips here</h3>
-          {n.biggest_slips.length === 0 && <p className="text-[13px] text-muted">No late or at-risk turns here.</p>}
+          {n.biggest_slips.length === 0 && <p className="text-[13px] text-muted">No turns needing attention or at risk here.</p>}
           {n.biggest_slips.map((t) => (
             <Link key={t.turn_id} to={turnHref(t.turn_id)} className="flex w-full items-center gap-2.5 rounded-xl bg-well px-3 py-2 hover:bg-canvas">
               <span className="flex min-w-0 flex-1 flex-col gap-px">
