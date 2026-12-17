@@ -8,6 +8,7 @@ import { cx } from "@/components/ui/cx";
 import type { ResourceScore } from "@/types/resource.type";
 import { formatPct, initials } from "@/utils/format";
 import { AVATAR_TONES, flags, formatDays, ownDaysPerJob, TYPE_LABEL } from "./scoring";
+import { tablePagination } from "@/components/ui/pagination";
 
 export type SortKey = "own_days" | "assign_to_start" | "start_to_finish" | "on_time" | "jobs" | "name";
 export interface SortState {
@@ -187,7 +188,7 @@ export function ScorecardTable({ rows, toneOf, sort, onSort, onOpen, loading, em
         columns={columns}
         dataSource={rows}
         loading={loading}
-        pagination={false}
+        pagination={tablePagination()}
         size="middle"
         scroll={{ x: 1180 }}
         locale={{ emptyText: empty }}

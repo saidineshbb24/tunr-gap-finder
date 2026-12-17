@@ -2,7 +2,8 @@ import { useState } from "react";
 import arrowBlue from "@/assets/assistant/arrow-up-right-blue.svg";
 import { Icon } from "@/components/ui/IconCircle";
 import { cx } from "@/components/ui/cx";
-import type { AskResponse, AssistantLink } from "@/types/assistant.type";
+import { TablePager, usePagedRows } from "@/components/ui/pagination";
+import type { AskResponse, AssistantLink, ToolResultTable } from "@/types/assistant.type";
 import { highlightAnswer } from "./highlight";
 
 /** The engine-grounded answer: text with highlighted numbers, the numbers used with links, and the tool results as tables. */
@@ -90,32 +91,41 @@ export function AnswerCard({ res, onOpenLink }: { res: AskResponse; onOpenLink: 
         tables.map((t, i) => (
           <div key={i} className="flex flex-col gap-1.5">
             <p className="text-[11px] font-semibold text-muted">{t.label}</p>
-            <div className="overflow-x-auto rounded-[14px] bg-surface">
-              <table className="w-full text-left text-xs">
-                <thead>
-                  <tr className="text-muted">
-                    {t.result!.columns.map((c) => (
-                      <th key={c} scope="col" className="whitespace-nowrap px-3 py-2 font-medium">
-                        {c}
-                      </th>
-                    ))}
-                  </tr>
-                </thead>
-                <tbody>
-                  {t.result!.rows.map((row, r) => (
-                    <tr key={r} className="border-t border-line-soft text-ink-2">
-                      {row.map((v, c) => (
-                        <td key={c} className="whitespace-nowrap px-3 py-2">
-                          {v ?? "-"}
-                        </td>
-                      ))}
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+            <ResultTable table={t.result!} />
           </div>
         ))}
+    </div>
+  );
+}
+
+/** One tool result as a table, 10 rows a page. A component of its own, so each table keeps its own page. */
+function ResultTable({ table }: { table: ToolResultTable }) {
+  const { pageRows, ...pager } = usePagedRows(table.rows);
+  return (
+    <div className="overflow-x-auto rounded-[14px] bg-surface">
+      <table className="w-full text-left text-xs">
+        <thead>
+          <tr className="text-muted">
+            {table.columns.map((c) => (
+              <th key={c} scope="col" className="whitespace-nowrap px-3 py-2 font-medium">
+                {c}
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {pageRows.map((row, r) => (
+            <tr key={(pager.page - 1) * pager.pageSize + r} className="border-t border-line-soft text-ink-2">
+              {row.map((v, c) => (
+                <td key={c} className="whitespace-nowrap px-3 py-2">
+                  {v ?? "-"}
+                </td>
+              ))}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      <TablePager {...pager} className="flex justify-end px-3 pb-2 pt-1" />
     </div>
   );
 }

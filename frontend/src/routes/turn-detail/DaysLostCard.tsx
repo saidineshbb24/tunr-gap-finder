@@ -14,6 +14,7 @@ import type { TurnDetail } from "@/types/turn.type";
 import { COMPONENT_LABEL, formatSlip } from "@/utils/format";
 import { onPath, ownDays, rootDays, rootStepOf, waterfall, type WaterfallItem } from "./model";
 import { StepIcon } from "./stepIcons";
+import { TablePager, usePagedRows } from "@/components/ui/pagination";
 
 const HATCH = "repeating-linear-gradient(135deg, rgb(255 255 255 / 0.35) 0 3px, transparent 3px 7px)";
 
@@ -167,7 +168,9 @@ function ValuePill({ children }: { children: string }) {
 }
 
 function WaterfallTable({ items, slip, lastStep }: { items: WaterfallItem[]; slip: number; lastStep: string }) {
+  const { pageRows, ...pager } = usePagedRows(items);
   return (
+    <>
     <table className="w-full text-left text-[13px]">
       <thead>
         <tr className="bg-well text-ink-3">
@@ -179,7 +182,7 @@ function WaterfallTable({ items, slip, lastStep }: { items: WaterfallItem[]; sli
         </tr>
       </thead>
       <tbody>
-        {items.map((w) => (
+        {pageRows.map((w) => (
           <tr key={w.key} className="border-b border-line-soft">
             <td className="px-3.5 py-2.5 font-semibold text-ink">{w.title ?? (w.days < 0 ? "Recovered days" : COMPONENT_LABEL[w.component])}</td>
             <td className="px-3.5 py-2.5 text-ink-2">{w.note ?? w.step}</td>
@@ -196,5 +199,7 @@ function WaterfallTable({ items, slip, lastStep }: { items: WaterfallItem[]; sli
         </tr>
       </tbody>
     </table>
+    <TablePager {...pager} />
+    </>
   );
 }
