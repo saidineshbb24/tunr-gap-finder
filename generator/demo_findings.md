@@ -1,6 +1,6 @@
 # Demo findings the app should surface
 
-Built against TRD 0.1 (draft). Each finding is reproducible from the **source tables only** (no `ground_truth`), which is what the app has too. Expected values are for the default run (`--seed 42`, 36 months, approved calibration file), property BUCK01. The same seed gives the same numbers.
+Built against TRD 1.0. Each finding is reproducible from the **source tables only** (no `ground_truth`), which is what the app has too. Expected values are for the default run (`--seed 42`, 36 months, approved calibration file), property BUCK01. The same seed gives the same numbers.
 
 Load first: `psql "$DATABASE_URL" -f schema.sql -f load.psql -f schema_fks.sql` (from the output folder). Queries are PostgreSQL. Set the property and its time zone once per psql session; every query below uses them:
 
@@ -35,7 +35,7 @@ FROM com_schedules cs JOIN resource r USING (resource_id)
 WHERE r.resource_type = 'external'
 GROUP BY 1 ORDER BY pct DESC;
 ```
-Expect: Summit Floors 23.2% (19 of 82), every other vendor 0.8% to 5.0%. Rejected and expired rows are kept with `is_deleted = true`. The late assignment component on Flooring is largest for Summit on S4.
+Expect: Summit Floors 23.2% (19 of 82), every other vendor 0.8% to 5.0%. Rejected and expired rows are kept with `is_deleted = true`. In the app: S4, Summit Floors has the worst Offer acceptance (D33). Its pending-offer days are manager-owned (D23), so they do not count in its own days lost.
 
 ## 3. One technician is slow to start inspections
 Planted: at BUCK01, Dan Whitfield picks up inspections 2 to 4 days late. Each property has one such technician.

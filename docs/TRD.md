@@ -2,8 +2,8 @@
 
 | | |
 |---|---|
-| Version | 0.4 (draft, for grilling) |
-| Status | Draft. Applies the two reviews of 0.1 and 0.2 (see §22). Decisions D7 to D32 are `Proposed` in `docs/decisions.md`. Becomes 1.0 when agreed (see README, "Versioning the TRD") |
+| Version | 1.0 (agreed; build against this) |
+| Status | Agreed after grilling 0.4. **Frozen:** §8, §9, the Core endpoints in §10 (properties, summary, turns, turn detail, resources, override) and `GLOSSARY.md`. Optional sections (§12) change with a 1.x bump and a decision row. All decisions D1 to D36 are `Agreed` (see README, "Versioning the TRD") |
 | Date | 2026-12-17 |
 | Build window | Thu 17 Dec 10:00 to Fri 18 Dec 10:00. Demo Fri 10:30 |
 | Sources | Hackathon One Pager (Turn Gap Finder section); Turn KPI report (COM KPI and Occupancy KPI, Sep-25 to Nov-26); `GLOSSARY.md`; `CLAUDE.md`; `docs/decisions.md`; `docs/cause-catalogue.md`; `docs/data-generator-prompt.md`; csp-be at commit `58070af` (2026-11-13); csp-fe at commit `d0fb059a` (2026-11-10) |
@@ -59,7 +59,7 @@ Listed first so the grilling attacks them first.
 - **Problem** `[ONE-PAGER]`: each step is assigned and tracked on its own, so days are lost between steps and nobody sees it until the home is already late.
 - **Users** `[ONE-PAGER]`: property and maintenance managers who assign and chase turn work; regional leads who compare neighborhoods and properties.
 - **What we add** `[TEAM D1]`: for every late or at-risk turn, a **days-lost breakdown** of each step into **carried over**, **late assignment**, **late start** and **overrun**. The parts add up to the **gap** exactly, and carried-over days are traced to their **root step**.
-- **Demo story**: Buckley's dashboard shows Lakeside behind. One turn (move-out Thu 19 Nov) was planned to be move-in ready on Fri 11 Dec and is now predicted for Fri 18 Dec: 5.0 working days late. 3.0 of those days are Summit Floors' flooring overrun. The other 2.0 come from the inspection: half a day to assign it and a day and a half to start it. The resource scorecard confirms the pattern, and the money view prices it. (Verified by script, §8.3.)
+- **Demo story**: Buckley's dashboard shows Lakeside behind. One turn (move-out Thu 19 Nov) was planned to be move-in ready on Fri 11 Dec and is now predicted for Fri 18 Dec: 5.0 working days late. 3.0 of those days are Summit Floors' flooring overrun. The other 2.0 come from the inspection: half a day to assign it and a day and a half to start it. The resource scorecard confirms the pattern, and the money view prices it. (Illustrative numbers from the §8.3 Example 3 fixture. Replace them with the demo turn chosen after the final generator run, using the rule in §15.)
 
 ## 2. Language
 `GLOSSARY.md` is the single source of terms. Two choices the team should know:
@@ -330,7 +330,7 @@ Variant: finishing 1 day faster (duration 0) gives overrun -1.0 (recovered), fin
 
 **Example 2: a retry (F1).** Ready day 10. Resource A is assigned at 10.5, starts at 11 and cannot complete at 12. Resource B is assigned at 14, starts at 15 and finishes at 16. P50s 0.5, 1, 1. Using the assignment behind the first start: late assignment 0.0, late start -0.5, overrun +4.0, gap 3.5. (Using B's assignment would give +3.5, -4.0, +4.0: it also sums to 3.5, which is why the sum check alone cannot catch this mistake.)
 
-**Example 3: the demo turn (F18, C3).** Buckley, Lakeside, 3 bedrooms. Operating hours Mon to Fri 08:00 to 17:00; holidays 26 Nov and 25 Dec. Data date 16 Dec 17:00. P50s (assign, start, duration): Inspection 0.5, 0.5, 0.5; Repairs, Paint, Flooring 0.5, 1, 2; Cleaning 0.5, 1, 1; Final QA 0.5, 0.5, 0.5.
+**Example 3: engine test fixture (F18, C3).** Used only to test the arithmetic; the live demo turn is chosen from generated data (§15, D34). Buckley, Lakeside, 3 bedrooms. Operating hours Mon to Fri 08:00 to 17:00; holidays 26 Nov and 25 Dec. Data date 16 Dec 17:00. P50s (assign, start, duration): Inspection 0.5, 0.5, 0.5; Repairs, Paint, Flooring 0.5, 1, 2; Cleaning 0.5, 1, 1; Final QA 0.5, 0.5, 0.5.
 
 | Step | Planned finish | Actual or predicted finish | Carried over | Late assignment | Late start | Overrun | Gap |
 |---|---|---|---|---|---|---|---|
@@ -463,14 +463,15 @@ Every response's `data` carries `as_of`, so the screen can show "Data as of 16 D
      "components": {"carried_over": 5.0, "late_assignment": 0.0, "late_start": 0.0, "overrun": 0.0, "other": 0.0},
      "primary_cause": null, "label": "Carried over only"}]}}
 ```
-(Only two steps shown; the real response lists every step in the plan. Times use the property's offset.)
+(Only two steps shown; the real response lists every step in the plan. Times use the property's offset. Values are from the §8.3 Example 3 fixture.)
 
 **`GET /properties/{code}/resources`**
 ```json
 {"data": {"as_of": "2026-12-16T17:00:00-07:00", "resources": [
   {"resource_id": "V02", "resource_name": "Summit Floors", "resource_type": "external", "step": "Flooring", "jobs": 31,
    "p50_assign_to_start": 3.2, "p50_start_to_finish": 3.6, "peer_p50_start_to_finish": 2.0,
-   "on_time_pct": 0.42, "avg_late_start": 0.4, "avg_overrun": 1.6, "avg_manager_owned_days": 1.1}]}}
+   "on_time_pct": 0.42, "avg_late_start": 0.4, "avg_overrun": 1.6, "avg_manager_owned_days": 1.1,
+   "offer_reject_or_expire_pct": 0.232, "p50_days_to_accept": 3.4}]}}
 ```
 
 **`PUT /turns/{turn_id}/steps/{step}/planned-finish`**
@@ -569,6 +570,8 @@ An "Ask" button (O4b) sits in the top bar on every screen and opens the assistan
 │ [Why is this late?] (O4)                                           │
 └────────────────────────────────────────────────────────────────────┘
 ```
+Numbers shown are from the §8.3 Example 3 fixture; replace them with the chosen demo turn (§15).
+
 | Widget | Definition | Form | Interaction | States |
 |---|---|---|---|---|
 | Header | planned vs predicted move-in ready, slip, late or at-risk status | Text plus status chip (icon + label, failure colour for late, warning for at risk) | | "Predicted" in italics for in-progress |
@@ -580,7 +583,7 @@ An "Ask" button (O4b) sits in the top bar on every screen and opens the assistan
 ### 11.5 S4 Resource scorecard and S5 Money view
 | Widget | Definition | Form | Interaction |
 |---|---|---|---|
-| Scorecard table | per resource and step: jobs, P50 assignment-to-start, P50 start-to-finish, **peer P50** (other resources on the same step and bedroom band, F11), on-time %, average **late start and overrun** (the resource-owned days, F24). Late assignment and pending-offer days are shown in a separate "Manager-owned days" column and do not count against the resource. Rework after a failed Final QA is left out of the Final QA resource's score (F15). Labels are neutral ("Longest start lag"), never "worst" | antd Table, sortable; largest values in bold, not colour alone | Filter by step and type; row click: turn list filtered by resource |
+| Scorecard table | per resource and step: jobs, P50 assignment-to-start, P50 start-to-finish, **peer P50** (other resources on the same step and bedroom band, F11), on-time %, average **late start and overrun** (the resource-owned days, F24). Late assignment and pending-offer days are shown in a separate "Manager-owned days" column and do not count against the resource. Rework after a failed Final QA is left out of the Final QA resource's score (F15). Labels are neutral ("Longest start lag"), never "worst". **Offer acceptance** column (D33): share of offers rejected or expired, and P50 days from offer to acceptance, per external resource. It shows how reliably a vendor accepts work, without adding those days to its own days lost | antd Table, sortable; largest values in bold, not colour alone | Filter by step and type; row click: turn list filtered by resource |
 | Own days lost by resource | average late start + overrun per resource for the selected step, with the peer P50 as a reference line | Ranked horizontal bars, one hue; the selected resource emphasised | Click: same as the row |
 | Money now (O1) | Σ slip days of late turns in range × rent per day | Hero figure | Rent per day editable (default $60, A3) |
 | Value of one day | turns per year × rent per day | Stat tile per property | |
@@ -708,6 +711,10 @@ If a target is missed, the report shows by how much, and the demo states the rea
 - **Value of one day removed per turn,** at $60 a day (A3): about $8.5K a year at Buckley and about $0.94M a year across the portfolio.
 - **Make-ready vs vacancy:** make-ready averages about 17 days at both properties, while homes stay vacant 33 to 39 days. More than half of vacancy happens after move-in ready, which is the Vision leasing-gap story (C29).
 
+**Choosing the demo turn (D34).** After the final generator run (`--properties 1 --seed 42`), pick a turn that is: in Lakeside; late (planned move-in ready before the data date); root step Flooring by Summit Floors; slip of 4 to 7 working days with at least one other non-zero component, ideally an Inspection late start; and still in progress at the data date. If several match, take the one with the clearest split. Then replace the illustrative numbers in §1, §10 and §11.4.
+
+**Framing O6 on stage (D30):** "sharper predictions mid-turn". The early-warning story is carried by the Core prediction and the at-risk list.
+
 | Time | Show | Success criterion |
 |---|---|---|
 | 0:00 to 1:00 | Problem and user | |
@@ -731,7 +738,7 @@ If a target is missed, the report shows by how much, and the demo states the rea
 | R8 | Time zones (Denver, Chicago) | Store UTC, compute in property local time, days = elapsed hours / 24 |
 | R9 | Unmapped work types | Repairs plus a `data_issues` entry (D8) |
 | R10 | Optional work blocks the core demo | Core frozen before optional work starts; optional features behind flags |
-| R11 | Generator late | Frontend and backend start on a hand-made 20-turn fixture matching §10; the demo turn (§8.3 Example 3) is one of them |
+| R11 | Generator late | Frontend and backend start on a hand-made 20-turn fixture matching §10; the §8.3 Example 3 fixture is one of them |
 | R12 | Small samples in a short range (90 days gives about 12 Buckley flooring jobs, about 3 in Lakeside) | Default range 365 days; insights need at least 5 turns |
 | R13 | Weekend hides lateness (F7) | Late is judged by calendar date, not working days |
 
@@ -746,6 +753,7 @@ If a target is missed, the report shows by how much, and the demo states the rea
 | C18 Hazard abatement | EHS records | Abatement time planned up front |
 | C27 Weather | weather.gov forecast by ZIP code | Exterior work moved before it slips |
 | Auto-dispatch | Breakdown, capacity and skills together | A suggested resource per step, with expected days saved |
+| Buffers and flags per step | Agreed buffer rules per step and home size (dropped from the build, D35) | A flag on each step as soon as it uses up its buffer, before the turn is late |
 | Weekly digest | Email or Slack integration | A Monday summary of at-risk turns and the week's top insight |
 | Regional view | A region field on properties | Portfolio grouped by region, with regional baselines |
 
@@ -808,6 +816,7 @@ Version rules are in the README, "Versioning the TRD".
 | 0.2 | 2026-12-17 | Engine-rule revision shared outside the repo, after the first review | |
 | 0.3 | 2026-12-17 | Applies both reviews: working time, step and attempt rules, failed Final QA, open steps and the data date, overrides keep the original plan, baselines from property level, root step = largest, one days-lost rule and date basis, scorecard on resource-owned days, testable insight rule, full Core API examples, demo turn recomputed, Core done defined. See §22 | D12, D18 to D29 |
 | 0.4 | 2026-12-17 | Demo uses one property, Buckley (A4); O2 portfolio view cut for it and the cross-property assistant question made conditional (§12, §12.2); ML target set at snapshot day 10: MAE ≤ 4 days and ≥ 30% better than the naive guess (O6, §13); generator timing target for 1 property (§14). Calibration choices recorded in D32 | D30, D31, D32 |
+| 1.0 | 2026-12-17 | Agreed after grilling 0.4. One-property demo confirmed; S4 Offer acceptance column; Example 3 kept as a test fixture and the demo turn chosen from generated data by a fixed rule; buffers and flags dropped (F10, F13 not applicable); ML target at day 10 confirmed as a stretch; D32 accepted and the slowdown worded Aug to Oct; all decisions Agreed; freeze scope set | D33 to D36 |
 
 ## 22. Review items and where they landed
 Two reviews: of 0.1 (E, A, C items) and of 0.2 (F items). Status: **Applied** in this version, **Pending** (needs the 0.2 text or a team call).
@@ -844,7 +853,7 @@ Two reviews: of 0.1 (E, A, C items) and of 0.2 (F items). Status: **Applied** in
 | F24 | Scorecard includes late assignment | §11.5 | Applied |
 | F25 | Insight rule not testable | §11.2 | Applied |
 | F26 | Scope and "Core done" | §12, §18 | Applied (owners stay outside the repo) |
-| F10 | A flag cleared by assigning a slow vendor | 0.2 §8.6 (buffers and flags) | **Pending**: 0.2's buffer and flag rules are not in the repo yet. Recommended: a flag is never cleared by assignment |
-| F13 | Turn late with no step past its buffer | 0.2 §8.6 | **Pending**, same reason. Recommended: say so in the tooltip; late status still shows |
-| 0.2 sections 8.5 to 8.8, Q16, Q17 | Content of the 0.2 revision | | **Pending**: merge when the 0.2 text is added to the repo. Nothing in 0.3 removes them |
+| F10 | A flag cleared by assigning a slow vendor | | **Not applicable**: no buffers or flags in this design (D35) |
+| F13 | Turn late with no step past its buffer | | **Not applicable**: no buffers or flags in this design (D35) |
+| 0.2 sections 8.5 to 8.8, Q16, Q17 | Content of the 0.2 revision | | **Closed**: 0.2 never reached the repo. Its rules were covered by 0.3 and the grilling of 0.4; its buffer rules were dropped (D35) |
 | Team questions | Final say, freeze time, test-turn owner | Outside the repo (team plan) | Not in scope of this document |
