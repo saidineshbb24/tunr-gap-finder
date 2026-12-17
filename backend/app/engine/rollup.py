@@ -1,0 +1,340 @@
+"""Rollups behind the dashboard, the neighborhood view, the resource scorecard and the insight cards
+(TRD 6.2, 10, 11.2, 11.3, 11.5; decisions D17, D23, D24, D28).
+
+One rule for days lost everywhere (D24, F23): the sum of the POSITIVE own components (late assignment, late start, overrun).
+Carried-over days are not counted, so a day is never counted twice, and recovered days (negative) appear only on the waterfall.
+Every widget filters on the turn's move-out date and defaults to the last 365 days up to the data date.
+
+Everything the screens need is computed once at start-up into per-turn and per-step facts (performance rules 2 and 3); a request
+only filters and sums them.
+"""
+from __future__ import annotations
+
+from dataclasses import dataclass
+from datetime import date, datetime, timedelta
+from statistics import median
+
+import pandas as pd
+
+from app.engine.baselines import bedroom_band
+from app.engine.breakdown import EPS, TurnBreakdown
+from app.engine.prediction import TurnForecast
+from app.engine.turns import TurnStore
+
+COMPONENTS = ("overrun", "late_start", "late_assignment")  # display order on ties
+MIN_TURNS = 5            # D28: at least 5 turns before a comparison means anything
+RATIO = 1.5              # D28: at least 1.5 times the median of its peers
+MIN_DAYS_PER_TURN = 0.1  # below this a loss is too small to point a manager at, however large the ratio
+PHRASE = {"overrun": "overruns", "late_start": "late starts", "late_assignment": "late assignments"}
+
+
+@dataclass(frozen=True)
+class Filters:
+    date_from: date
+    date_to: date
+    neighborhoods: tuple[str, ...] = ()
+    steps: tuple[str, ...] = ()
+    statuses: tuple[str, ...] = ()  # late | at_risk | on_track | completed
+
+
+def default_filters(as_of: datetime) -> Filters:
+    return Filters(as_of.date() - timedelta(days=365), as_of.date())
+
+
+@dataclass(frozen=True)
+class TurnFacts:
+    turn_id: str
+    property_code: str
+    neighborhood: str
+    bedrooms: int
+    move_out: date
+    completed: bool
+    late: bool
+    at_risk: bool
+    slip_wd: float
+    step_names: frozenset
+    days: dict            # step -> {component: positive own days}, for steps that could be measured
+    primary_cause: str | None
+    root_step: str | None
+
+    @property
+    def statuses(self) -> set[str]:
+        s = set()
+        if self.late:
+            s.add("late")
+        if self.at_risk:
+            s.add("at_risk")
+        if not self.completed and not self.late and not self.at_risk:
+            s.add("on_track")
+        if self.completed:
+            s.add("completed")
+        return s
+
+
+@dataclass(frozen=True)
+class ResourceJob:
+    resource_id: str
+    resource_name: str
+    resource_type: str
+    property_code: str
+    step: str
+    band: str
+    move_out: date
+    assign_to_start: float
+    duration: float
+    late_start: float
+    overrun: float
+    late_assignment: float
+    on_time: bool
+    rework_excluded: bool   # Final QA that failed and was retried: its time is rework, not the resource's score (F15)
+
+
+def _week(d: date) -> date:
+    return d - timedelta(days=d.weekday())
+
+
+def _r(x, n=2):
+    return None if x is None else round(float(x), n)
+
+
+class RollupIndex:
+    def __init__(self, store: TurnStore, breakdowns: dict[str, TurnBreakdown], forecasts: dict[str, TurnForecast],
+                 units: dict[str, int], offers: pd.DataFrame, as_of: datetime):
+        self.as_of, self.units, self.offers = as_of, units, offers
+        self.facts: dict[str, list[TurnFacts]] = {}
+        self.jobs: dict[str, list[ResourceJob]] = {}
+        for tid, t in store.by_id.items():
+            b, f = breakdowns[tid], forecasts[tid]
+            days = {}
+            for x in b.steps:
+                if not x.complete:
+                    continue
+                days[x.step] = {c: max(0.0, getattr(x, c)) for c in COMPONENTS}
+                if x.resource_id:
+                    self.jobs.setdefault(t.property_code, []).append(ResourceJob(
+                        x.resource_id, x.resource_name or x.resource_id, x.resource_type or "internal", t.property_code, x.step,
+                        bedroom_band(t.bedrooms), t.move_out.date(), x.assign_to_start, x.duration, x.late_start, x.overrun,
+                        x.late_assignment, x.gap <= EPS, x.step == "Final QA" and x.had_failed_attempt))
+            self.facts.setdefault(t.property_code, []).append(TurnFacts(
+                tid, t.property_code, t.neighborhood, t.bedrooms, t.move_out.date(), f.state == "completed", f.late, f.at_risk,
+                f.slip_wd, frozenset(t.steps), days, b.primary_cause, b.root_step))
+
+    @classmethod
+    def from_facts(cls, facts: list[TurnFacts], jobs: list[ResourceJob], units: dict[str, int], offers: pd.DataFrame | None,
+                   as_of: datetime) -> "RollupIndex":
+        """Build an index straight from facts (used by tests and any other source of per-turn facts)."""
+        ix = cls.__new__(cls)
+        ix.as_of, ix.units, ix.offers = as_of, units, offers if offers is not None else pd.DataFrame()
+        ix.facts, ix.jobs = {}, {}
+        for t in facts:
+            ix.facts.setdefault(t.property_code, []).append(t)
+        for j in jobs:
+            ix.jobs.setdefault(j.property_code, []).append(j)
+        return ix
+
+    # ------------------------------------------------------------------ selection
+    def select(self, prop: str, f: Filters, use_neighborhoods: bool = True, use_statuses: bool = True) -> list[TurnFacts]:
+        out = []
+        for t in self.facts.get(prop, []):
+            if not (f.date_from <= t.move_out <= f.date_to):
+                continue
+            if use_neighborhoods and f.neighborhoods and t.neighborhood not in f.neighborhoods:
+                continue
+            if f.steps and not (t.step_names & set(f.steps)):
+                continue
+            if use_statuses and f.statuses and not (t.statuses & set(f.statuses)):
+                continue
+            out.append(t)
+        return out
+
+    @staticmethod
+    def _days_by_component(turns: list[TurnFacts], steps: tuple[str, ...] = ()) -> dict[str, float]:
+        tot = {c: 0.0 for c in COMPONENTS}
+        for t in turns:
+            for step, comp in t.days.items():
+                if steps and step not in steps:
+                    continue
+                for c in COMPONENTS:
+                    tot[c] += comp[c]
+        return tot
+
+    @staticmethod
+    def _avg_slip(turns: list[TurnFacts]) -> tuple[float | None, int]:
+        s = [t.slip_wd for t in turns if t.completed]
+        return (sum(s) / len(s) if len(s) >= MIN_TURNS else None), len(s)
+
+    # ------------------------------------------------------------------ the dashboard
+    def tiles(self, prop: str, f: Filters) -> dict:
+        sel = self.select(prop, f)
+        n = len(sel)
+        late = sum(1 for t in sel if t.late)
+        length = (f.date_to - f.date_from).days + 1
+        prev = Filters(f.date_from - timedelta(days=length), f.date_from - timedelta(days=1), f.neighborhoods, f.steps, f.statuses)
+        avg, n_done = self._avg_slip(sel)
+        avg_prev, _ = self._avg_slip(self.select(prop, prev))
+        return {"turns_in_range": n, "in_progress": sum(1 for t in sel if not t.completed), "late": late,
+                "late_pct": _r(late / n) if n else None, "at_risk": sum(1 for t in sel if t.at_risk), "avg_slip_days": _r(avg),
+                "avg_slip_prev_range": _r(avg_prev), "n_completed": n_done}
+
+    def days_lost(self, prop: str, f: Filters) -> list[dict]:
+        tot = self._days_by_component(self.select(prop, f), f.steps)
+        return [{"component": c, "days": _r(tot[c])} for c in sorted(COMPONENTS, key=lambda c: (-tot[c], COMPONENTS.index(c)))]
+
+    def late_per_week(self, prop: str, f: Filters) -> list[dict]:
+        """Late turns by week of move-out, a point for every week in the range (a week with none is 0)."""
+        counts: dict[date, int] = {}
+        for t in self.select(prop, f):
+            if t.late:
+                counts[_week(t.move_out)] = counts.get(_week(t.move_out), 0) + 1
+        week, last, out = _week(f.date_from), _week(f.date_to), []
+        while week <= last:
+            out.append({"week": week.isoformat(), "late": counts.get(week, 0)})
+            week += timedelta(days=7)
+        return out
+
+    def neighborhoods(self, prop: str, f: Filters) -> list[dict]:
+        sel = self.select(prop, f, use_neighborhoods=False)
+        by: dict[str, list[TurnFacts]] = {}
+        for t in sel:
+            by.setdefault(t.neighborhood, []).append(t)
+        rows = []
+        for name, ts in by.items():
+            lost = self._days_by_component(ts, f.steps)
+            total = sum(lost.values())
+            avg, _ = self._avg_slip(ts)
+            top = max(COMPONENTS, key=lambda c: (lost[c], -COMPONENTS.index(c))) if total > 0 else None
+            rows.append({"name": name, "turns": len(ts), "in_progress": sum(1 for t in ts if not t.completed),
+                         "late_pct": _r(sum(1 for t in ts if t.late) / len(ts)), "at_risk": sum(1 for t in ts if t.at_risk),
+                         "avg_slip_days": _r(avg), "days_lost": _r(total), "days_lost_per_turn": _r(total / len(ts)), "top_component": top})
+        return sorted(rows, key=lambda r: -r["days_lost"])
+
+    def property_row(self, prop: str, f: Filters) -> dict:
+        t, lost = self.tiles(prop, f), self.days_lost(prop, f)
+        total = sum(x["days"] for x in lost)
+        units = self.units.get(prop, 0)
+        return {"property_code": prop, "units": units, "turns_in_range": t["turns_in_range"], "in_progress": t["in_progress"],
+                "late": t["late"], "at_risk": t["at_risk"], "late_pct": t["late_pct"], "avg_slip_days": t["avg_slip_days"],
+                "days_lost_per_100_units": _r(total / units * 100) if units else None,   # D17: compared by rates, never raw totals
+                "top_component": lost[0]["component"] if total > 0 else None}
+
+    def summary(self, prop: str, f: Filters) -> dict:
+        return {"filters": {"from": f.date_from.isoformat(), "to": f.date_to.isoformat(), "basis": "move_out_date"},
+                "tiles": self.tiles(prop, f), "days_lost_by_component": self.days_lost(prop, f),
+                "late_per_week": self.late_per_week(prop, f), "neighborhoods": self.neighborhoods(prop, f),
+                "insights": self.insights(prop, f)}
+
+    # ------------------------------------------------------------------ the resource scorecard
+    def _jobs(self, prop: str, f: Filters, step: str | None = None) -> list[ResourceJob]:
+        return [j for j in self.jobs.get(prop, []) if f.date_from <= j.move_out <= f.date_to and (not step or j.step == step)
+                and not j.rework_excluded and (not f.steps or j.step in f.steps)]
+
+    def resources(self, prop: str, f: Filters, resource_type: str | None = None, step: str | None = None) -> list[dict]:
+        jobs = self._jobs(prop, f, step)
+        by: dict[tuple, list[ResourceJob]] = {}
+        for j in jobs:
+            by.setdefault((j.resource_id, j.step), []).append(j)
+        pool: dict[tuple, list[tuple[str, float]]] = {}
+        for j in jobs:
+            pool.setdefault((j.step, j.band), []).append((j.resource_id, j.duration))
+        offers = self._offers(prop, f)
+        rows = []
+        for (rid, st), js in by.items():
+            if resource_type and js[0].resource_type != resource_type:
+                continue
+            bands: dict[str, int] = {}
+            for j in js:
+                bands[j.band] = bands.get(j.band, 0) + 1
+            peer_num = peer_den = 0.0
+            for band, n in bands.items():  # peers on the same step and bedroom band, weighted by this resource's own mix (F11)
+                peers = [d for r, d in pool.get((st, band), []) if r != rid]
+                if peers:
+                    peer_num += n * median(peers)
+                    peer_den += n
+            m = lambda xs: sum(xs) / len(xs)
+            ls, ov = m([j.late_start for j in js]), m([j.overrun for j in js])
+            o = offers.get(rid, (0, 0))
+            rows.append({"resource_id": rid, "resource_name": js[0].resource_name, "resource_type": js[0].resource_type, "step": st,
+                         "jobs": len(js), "p50_assign_to_start": _r(median(j.assign_to_start for j in js)),
+                         "p50_start_to_finish": _r(median(j.duration for j in js)),
+                         "peer_p50_start_to_finish": _r(peer_num / peer_den) if peer_den else None,
+                         "on_time_pct": _r(sum(1 for j in js if j.on_time) / len(js)),
+                         "avg_late_start": _r(ls), "avg_overrun": _r(ov), "avg_own_days": _r(ls + ov),
+                         "avg_manager_owned_days": _r(m([j.late_assignment for j in js])),   # late assignment: not charged to the resource (D23)
+                         "offers": o[0], "offers_rejected_or_expired": o[1],
+                         "offer_acceptance_pct": _r(1 - o[1] / o[0]) if o[0] else None})
+        return sorted(rows, key=lambda r: -r["avg_own_days"])
+
+    def _offers(self, prop: str, f: Filters) -> dict[str, tuple[int, int]]:
+        df = self.offers
+        if df is None or df.empty:
+            return {}
+        d = df[(df.property_code == prop) & (df.move_out_date >= f.date_from) & (df.move_out_date <= f.date_to)]
+        g = d.groupby("resource_id").agg(offers=("bad", "size"), bad=("bad", "sum"))
+        return {rid: (int(r.offers), int(r.bad)) for rid, r in g.iterrows()}
+
+    # ------------------------------------------------------------------ insight cards (D28, F25)
+    def insights(self, prop: str, f: Filters, top: int = 3) -> list[dict]:
+        cands = self._neighborhood_insights(prop, f) + self._resource_insights(prop, f)
+        cands.sort(key=lambda c: -c["value"])
+        out = []
+        for i, c in enumerate(cands[:top], 1):
+            out.append({"id": f"ins-{i}", **c})
+        return out
+
+    def _neighborhood_insights(self, prop: str, f: Filters) -> list[dict]:
+        sel = self.select(prop, f, use_neighborhoods=False, use_statuses=False)
+        by: dict[str, list[TurnFacts]] = {}
+        for t in sel:
+            by.setdefault(t.neighborhood, []).append(t)
+        by = {n: ts for n, ts in by.items() if len(ts) >= MIN_TURNS}
+        out = []
+        steps = {s for t in sel for s in t.days}
+        for step in sorted(steps):
+            if f.steps and step not in f.steps:
+                continue
+            for c in COMPONENTS:
+                per = {n: sum(t.days.get(step, {}).get(c, 0.0) for t in ts) / len(ts) for n, ts in by.items()}
+                for n, v in per.items():
+                    peers = [x for k, x in per.items() if k != n]
+                    if not peers or v < MIN_DAYS_PER_TURN:
+                        continue
+                    peer = median(peers)
+                    if peer < MIN_DAYS_PER_TURN / 2 or v / peer < RATIO:
+                        continue
+                    ratio = v / peer
+                    out.append({"kind": "neighborhood_component", "value": _r(ratio, 1),
+                                "text": f"{step} {PHRASE[c]} cost {n} {ratio:.1f}x more days per turn than other neighborhoods",
+                                "link": f"/properties/{prop}/turns?neighborhood={n}&component={c}&step={step}"})
+        return out
+
+    def _resource_insights(self, prop: str, f: Filters) -> list[dict]:
+        jobs = self._jobs(prop, f)
+        by: dict[tuple, list[ResourceJob]] = {}
+        for j in jobs:
+            by.setdefault((j.step, j.resource_id), []).append(j)
+        out = []
+        for step in sorted({k[0] for k in by}):
+            mine = {rid: js for (s, rid), js in by.items() if s == step and len(js) >= MIN_TURNS}
+            for c in ("overrun", "late_start"):  # resource-owned days only (D23)
+                per = {rid: sum(max(0.0, getattr(j, c)) for j in js) / len(js) for rid, js in mine.items()}
+                for rid, v in per.items():
+                    peers = [x for k, x in per.items() if k != rid]
+                    if not peers or v < MIN_DAYS_PER_TURN:
+                        continue
+                    peer = median(peers)
+                    if peer < MIN_DAYS_PER_TURN / 2 or v / peer < RATIO:
+                        continue
+                    name = mine[rid][0].resource_name
+                    out.append({"kind": "resource_component", "value": _r(v / peer, 1),
+                                "text": f"{name} {step.lower()} {PHRASE[c]}: {v:.1f} days per job against {peer:.1f} for other resources",
+                                "link": f"/properties/{prop}/resources?step={step}&resource_id={rid}"})
+        return out
+
+
+def build_offers(schedules: pd.DataFrame, appointments: pd.DataFrame) -> pd.DataFrame:
+    """One row per vendor offer or assignment: who, which property, which turn's move-out, and whether it was rejected or expired."""
+    sa = appointments[["service_appointment_id", "property_code", "move_out_date"]]
+    df = schedules.merge(sa, on="service_appointment_id", how="inner")
+    df = df[df.move_out_date.notna()].copy()
+    df["bad"] = df.offer_status.isin(["Rejected", "Expired"])
+    return df[["resource_id", "property_code", "move_out_date", "bad"]]

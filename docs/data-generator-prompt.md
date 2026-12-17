@@ -8,6 +8,7 @@ The team's generator prompt, with the agreed fixes applied (decisions D1 to D4 i
 - MATERIAL_WAIT and RESIDENT_ACCESS are planted only through their observable traces (time sheet gaps, Pending Vendor Action), never as bare labels.
 - Step shares are renormalised when steps are skipped. The Buckley July conflict is resolved. scikit-learn is allowed. Calibration checks are warnings; integrity checks are hard failures.
 - Work is tiered so the generator cannot eat the whole hackathon.
+- Superseded in part by D37, D38 and D42 (TRD 1.1): every kind of work order is its own step in a varying order, the names follow the client's real work orders, a Pre and a Final Move Out Inspection come before every move-out, and flooring is needed in about half of turns. Where this prompt lists six fixed steps or Flooring at about 35%, read those decisions instead.
 - The ML target moves from snapshot day 4 to snapshot day 10, because a learning-curve check showed day 4 error does not fall below about 4.9 days however much history is generated.
 
 Copy everything below the line.

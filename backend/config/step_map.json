@@ -1,11 +1,100 @@
 {
-  "_comment": "Decision D8: work_type is free text, so steps come from this lookup. First match wins. Anything unmatched on a Technician Work order becomes Repairs and is recorded in data_issues.",
+  "_comment": "Decision D8: work_type is free text, so steps come from this lookup. First rule wins. Names follow the real work orders seen in the client's data (a ' - <unit>' suffix may follow, so rules use 'contains'). Pre Move Out Inspection and Final Move Out Inspection happen BEFORE move-out, so they are excluded from the turn's steps and kept as history. Unit Turn Inspection is the turn's Inspection step. Every other work order type is its own step (Cleaning, Paint, Flooring, Pest Control, Grounds, In-House Punch, Re-Key, Preventative Maintenance, Repairs); a work order with several work steps is one step. 'Final QA Work Order' is work for failed items: Final QA rework (D21), never a walk. Unknown Technician Work falls back to Repairs and is flagged (R9). The generator reads this same file (C4). Real values are still unverified (U1).",
   "rules": [
-    {"step": "Final QA", "work_type_equals": ["Final Walk Through"]},
-    {"step": "Inspection", "record_type": "Inspection", "work_type_equals": ["Final Move Out Inspection", "Pre-Move Out Inspection"]},
-    {"step": "Paint", "work_type_contains": ["Paint"]},
-    {"step": "Flooring", "work_type_contains": ["Floor", "Carpet"]},
-    {"step": "Cleaning", "work_type_contains": ["Clean"]}
+    {
+      "step": null,
+      "exclude": true,
+      "work_type_contains": [
+        "Pre Move Out Inspection",
+        "Pre-Move Out Inspection",
+        "Final Move Out Inspection"
+      ]
+    },
+    {
+      "step": "Final QA",
+      "rework": true,
+      "work_type_contains": [
+        "Final QA Work Order"
+      ]
+    },
+    {
+      "step": "Final QA",
+      "work_type_contains": [
+        "Final QA Walk",
+        "Final Walk Through"
+      ]
+    },
+    {
+      "step": "Inspection",
+      "record_type": "Inspection",
+      "work_type_contains": [
+        "Unit Turn Inspection"
+      ]
+    },
+    {
+      "step": "Paint",
+      "work_type_contains": [
+        "Paint"
+      ]
+    },
+    {
+      "step": "Flooring",
+      "work_type_contains": [
+        "Floor",
+        "Carpet"
+      ]
+    },
+    {
+      "step": "Cleaning",
+      "work_type_contains": [
+        "Clean"
+      ]
+    },
+    {
+      "step": "Pest Control",
+      "work_type_contains": [
+        "Pest Control"
+      ]
+    },
+    {
+      "step": "Grounds",
+      "work_type_contains": [
+        "Grounds"
+      ]
+    },
+    {
+      "step": "In-House Punch",
+      "work_type_contains": [
+        "In-House Punch"
+      ]
+    },
+    {
+      "step": "Re-Key",
+      "work_type_contains": [
+        "Re-Key"
+      ]
+    },
+    {
+      "step": "Preventative Maintenance",
+      "work_type_contains": [
+        "Preventative Maintenance"
+      ]
+    },
+    {
+      "step": "Repairs",
+      "work_type_contains": [
+        "Repair",
+        "Patch",
+        "Hardware",
+        "Fixture",
+        "Service",
+        "Screens",
+        "Cabinet"
+      ]
+    }
   ],
-  "fallback": {"step": "Repairs", "data_issue": "unmapped_work_type"}
+  "fallback": {
+    "step": "Repairs",
+    "data_issue": "unmapped_work_type"
+  }
 }

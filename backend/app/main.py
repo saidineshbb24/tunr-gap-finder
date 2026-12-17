@@ -1,4 +1,5 @@
 import uuid
+from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
@@ -9,13 +10,27 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 from app.api.v1 import api_router
 from app.core.config import get_settings
 from app.core.logging import get_logger, setup_logging
+from app.engine.loader import load_model
+from app.engine.sources import SourceError
 from app.schemas.envelope import fail
 
 setup_logging()
 log = get_logger("api")
 settings = get_settings()
 
-app = FastAPI(title="Turn Gap Finder API", version="0.1.0")
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    """Load and derive once. A failure is logged and reported by /health; it is never reported as success."""
+    app.state.model, app.state.load_error = None, None
+    try:
+        app.state.model = load_model(settings.data_dir, settings.step_map_file, data_date=settings.data_date)
+    except (SourceError, OSError, ValueError, KeyError) as e:
+        app.state.load_error = f"{type(e).__name__}: {e}"
+        log.exception("[Engine] could not load the model")
+    yield
+
+
+app = FastAPI(title="Turn Gap Finder API", version="0.1.0", lifespan=lifespan)
 app.add_middleware(CORSMiddleware, allow_origins=settings.cors_origins.split(","), allow_methods=["*"], allow_headers=["*"],
                    expose_headers=["X-Request-ID"])
 

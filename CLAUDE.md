@@ -3,7 +3,7 @@
 Read `GLOSSARY.md`, `docs/TRD.md`, `docs/cause-catalogue.md` and `docs/decisions.md` before changing anything. They are the source of truth. If your change departs from them, say so and propose a decision row instead of silently changing direction.
 
 ## The problem
-A turn is everything between one family moving out and the next moving in. Steps: Inspection, Repairs, Paint, Flooring, Cleaning, Final QA walk. Each step is a work order assigned and tracked on its own, so delays creep in between steps and nobody sees them until the home is late. We show, per neighborhood and property, which turns are behind plan, **where every lost day went (all causes, not one)**, who is behind each delay, and the predicted move-in ready date.
+A turn is everything between one family moving out and the next moving in. Steps: the unit turn inspection, then every kind of work order in the order it happens (Cleaning, Paint, Flooring, Pest Control, Grounds, Repairs and so on), then the Final QA walk (see `GLOSSARY.md`). Each step is a work order assigned and tracked on its own, so delays creep in between steps and nobody sees them until the home is late. We show, per neighborhood and property, which turns are behind plan, **where every lost day went (all causes, not one)**, who is behind each delay, and the predicted move-in ready date.
 
 ## Glossary
 `GLOSSARY.md` at the repo root is the only source of domain terms. Use its words exactly and avoid the ones it lists under _Avoid_. If you need a new term, add it there first.
