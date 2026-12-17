@@ -16,6 +16,20 @@ export interface RequestOptions {
  */
 const useMocks = import.meta.env.DEV && import.meta.env.VITE_USE_MOCKS !== "false";
 
+/**
+ * Paths the backend already serves. These always go to the real API, even with mocks on, so a screen can go live on its own.
+ * When a screen is integrated, add its paths here and delete their handlers from src/mocks.
+ */
+const LIVE_PATHS: RegExp[] = [
+  /^\/health$/, // AppGate: the real backend must have loaded its data before a live screen shows
+  /^\/properties$/, // S1 property switcher and the data date
+  /^\/properties\/[^/]+\/summary$/, // S1 tiles, charts and insights
+  /^\/properties\/[^/]+\/turns$/, // S1 action table and move-in calendar
+  /^\/properties\/[^/]+\/money$/, // S1 welcome banner (minimal O1 shape)
+];
+
+export const isLivePath = (path: string) => LIVE_PATHS.some((re) => re.test(path.split("?")[0]));
+
 export interface Paged<T> {
   data: T;
   pagination: Pagination;
@@ -35,7 +49,7 @@ export async function apiRequestPaged<T>(path: string, options: RequestOptions =
 
 async function request<T>(path: string, options: RequestOptions): Promise<{ data: T; pagination?: Pagination }> {
   const { method = "GET", params, body } = options;
-  if (useMocks) {
+  if (useMocks && !isLivePath(path)) {
     const { mockRequest } = await import("@/mocks");
     return mockRequest<T>(method, path, params, body);
   }

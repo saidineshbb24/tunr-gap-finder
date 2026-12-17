@@ -85,15 +85,27 @@ def _open_step(model, tid: str):
 def _row(model, tid: str) -> dict:
     t, f, c = model.turns.by_id[tid], model.forecasts[tid], causes(model, tid)
     step, label = _open_step(model, tid)
+    # Design extensions (TRD 1.x change): the steps meter, the resource stack and "Flooring overran 4 days" on the action table.
+    resources, seen = [], set()
+    for s in t.steps.values():
+        if s.resource_id and s.resource_id not in seen:
+            seen.add(s.resource_id)
+            resources.append({"resource_id": s.resource_id, "resource_name": s.resource_name or s.resource_id})
+    root_days = next((x["days"] for x in c["contributions"] if x["step"] == c["root_step"]), None)
     return {"turn_id": tid, "property_code": t.property_code, "unit_code": t.unit_code, "neighborhood_name": t.neighborhood,
             "bedrooms": t.bedrooms, "move_out_date": t.move_out.date(), "planned_move_in_ready": f.planned_move_in_ready,
             "predicted_move_in_ready": f.predicted_move_in_ready, "slip_days": _r(f.slip_wd), "status": _status(f),
-            "open_step": step, "open_step_label": label, "primary_cause": c["primary_cause"], "root_step": c["root_step"]}
+            "open_step": step, "open_step_label": label, "primary_cause": c["primary_cause"], "root_step": c["root_step"],
+            "steps_done": sum(1 for s in f.steps if s.basis == "actual"), "steps_total": len(f.steps),
+            "resources": resources, "root_step_days": root_days}
 
 
 # ------------------------------------------------------------------ the list
+MAX_PAGE_SIZE = 200  # the move-in calendar reads up to 200 turns in one call (no N+1, performance rule 1)
+
+
 def _page(rows: list, page: int, size: int) -> tuple[list, dict]:
-    size = max(1, min(int(size), 100))
+    size = max(1, min(int(size), MAX_PAGE_SIZE))
     total = len(rows)
     pages = max(1, math.ceil(total / size))
     page = max(1, min(int(page), pages))

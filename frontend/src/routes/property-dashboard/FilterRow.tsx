@@ -15,9 +15,13 @@ import { STEPS } from "@/types/common.type";
 
 export function FilterRow({ neighborhoodNames, search, onSearch }: { neighborhoodNames: string[]; search: string; onSearch: (s: string) => void }) {
   const { filters, update, reset, activeCount } = useFilters();
-  const rangeLabel = `${dayjs(filters.from).format("D MMM")} – ${dayjs(filters.to).format("D MMM")}`;
+  // A 365-day range starts and ends on the same day of the year, so show years whenever the range crosses one.
+  const from = dayjs(filters.from);
+  const to = dayjs(filters.to);
+  const crossesYear = from.year() !== to.year();
+  const rangeLabel = `${from.format(crossesYear ? "D MMM YYYY" : "D MMM")} – ${to.format(crossesYear ? "D MMM YYYY" : "D MMM")}`;
   return (
-    <div className="flex w-full items-center gap-2.5">
+    <div className="flex w-full flex-wrap items-center gap-2.5">
       <Dropdown
         trigger={["click"]}
         popupRender={() => (
@@ -112,12 +116,19 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
 /** Two-column checkbox list; nothing picked means all. */
 function CheckList<V extends string>({ options, value, onChange }: { options: V[]; value: V[]; onChange: (next: V[]) => void }) {
   if (options.length === 0) return <span className="text-[12px] text-subtle">None in this property</span>;
-  const toggle = (v: V) => onChange(value.includes(v) ? value.filter((x) => x !== v) : [...value, v]);
+  // Same rule as FilterChip: empty means all, and the boxes show it.
+  const all = value.length === 0 || value.length === options.length;
+  const toggle = (v: V) => {
+    const current = all ? options : value;
+    const next = current.includes(v) ? current.filter((x) => x !== v) : [...current, v];
+    if (next.length === 0) return; // at least one stays picked
+    onChange(next.length === options.length ? [] : next);
+  };
   return (
     <div className="grid grid-cols-2 gap-x-2 gap-y-0.5">
       {options.map((o) => (
         <label key={o} className="flex min-w-0 cursor-pointer items-center gap-2 rounded-lg px-1.5 py-1 text-[13px] text-ink-2 hover:bg-well">
-          <Checkbox checked={value.includes(o)} onChange={() => toggle(o)} />
+          <Checkbox checked={all || value.includes(o)} onChange={() => toggle(o)} />
           <span className="truncate">{o}</span>
         </label>
       ))}

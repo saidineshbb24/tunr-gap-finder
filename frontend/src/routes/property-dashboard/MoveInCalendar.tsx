@@ -6,7 +6,7 @@ import { usePropertyTurns } from "@/api/property";
 import { Card } from "@/components/ui/Card";
 import { cx } from "@/components/ui/cx";
 import { InlineError } from "@/components/ui/States";
-import { DATA_DATE, type Filters, useFilterSearch } from "@/hooks/useFilters";
+import { type Filters, useFilterSearch } from "@/hooks/useFilters";
 import type { TurnStatus } from "@/types/common.type";
 import type { TurnListItem } from "@/types/property.type";
 import { formatDay } from "@/utils/format";
@@ -84,7 +84,7 @@ export function MoveInCalendar({ filters }: { filters: Filters }) {
   const navigate = useNavigate();
   const keep = useFilterSearch();
   const q = usePropertyTurns(filters, { sort: "predicted_asc", size: 200 });
-  const dataDate = dayjs(DATA_DATE);
+  const dataDate = dayjs(filters.dataDate);
   const [month, setMonth] = useState(() => dataDate.startOf("month"));
   const [picked, setPicked] = useState<string | null>(null);
   const [showAll, setShowAll] = useState(false);
@@ -103,13 +103,13 @@ export function MoveInCalendar({ filters }: { filters: Filters }) {
 
   const days = monthGrid(month);
   const inMonth = (d: Dayjs) => d.month() === month.month();
-  const isPast = (d: Dayjs) => d.format("YYYY-MM-DD") < DATA_DATE;
+  const isPast = (d: Dayjs) => d.format("YYYY-MM-DD") < filters.dataDate;
   // Default: the first day with turns on or after the data date in this month, else the first day with turns.
   const monthKeys = days
     .filter(inMonth)
     .map((d) => d.format("YYYY-MM-DD"))
     .filter((k) => byDay.has(k));
-  const defaultDay = monthKeys.find((k) => k >= DATA_DATE) ?? monthKeys[0] ?? null;
+  const defaultDay = monthKeys.find((k) => k >= filters.dataDate) ?? monthKeys[0] ?? null;
   // A clicked day in this month wins; otherwise the default view above.
   const pickedDay = picked && dayjs(picked).isSame(month, "month") ? picked : null;
   const selected = pickedDay ?? defaultDay;
@@ -128,7 +128,7 @@ export function MoveInCalendar({ filters }: { filters: Filters }) {
   };
 
   return (
-    <Card className="flex w-[420px] shrink-0 flex-col gap-4 self-stretch px-6 py-[22px]">
+    <Card className="flex w-full xl:w-[420px] shrink-0 flex-col gap-4 self-stretch px-6 py-[22px]">
       <div className="flex items-center">
         <div className="flex flex-1 flex-col gap-1">
           <h2 className="text-xl font-semibold text-ink">Move-in ready</h2>

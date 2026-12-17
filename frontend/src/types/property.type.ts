@@ -14,7 +14,7 @@ export interface PropertyListItem {
   late_pct: number;
   avg_slip_days: number;
   days_lost_per_100_units: number;
-  top_component: Component;
+  top_component: Component | null;
 }
 
 export interface PropertiesResponse extends AsOf {
@@ -45,7 +45,7 @@ export interface NeighborhoodRollup {
   at_risk: number;
   avg_slip_days: number;
   days_lost: number;
-  top_component: Component;
+  top_component: Component | null;
   /** Design extension (S2): units and late count, for "per 100 units" and "5 of 12 in range". */
   units?: number;
   late?: number;
@@ -71,7 +71,7 @@ export interface PropertySummary extends AsOf {
   neighborhoods: NeighborhoodRollup[];
   insights: Insight[];
   /** Design extension: "Days lost per month" chart on S1 (last 6 months, own days on the critical path). */
-  days_lost_by_month?: { month: string; days: number; late: number; top_component: Component }[];
+  days_lost_by_month?: { month: string; days: number; late: number; top_component: Component | null }[];
 }
 
 export interface TurnListItem {

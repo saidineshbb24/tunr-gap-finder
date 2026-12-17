@@ -86,7 +86,6 @@ export function RentSetting({ rent, onChange }: { rent: number; onChange: (v: nu
           <span key={t}>${t}</span>
         ))}
       </div>
-      <p className="text-xs leading-[17px] text-muted">Assumption (A3), not in the KPI report. Every figure on this page moves with it.</p>
     </div>
   );
 }

@@ -53,8 +53,8 @@ export function DaysLostPerMonth({ months }: { months: Month[] }) {
           </span>
         }
       />
-      {months.length === 0 ? (
-        <EmptyState text="No days lost in this range" />
+      {months.every((m) => m.days <= 0) ? (
+        <EmptyState text="No days lost in the last 6 months" />
       ) : (
         <div ref={boxRef} className="relative min-h-[276px] w-full flex-1" onMouseLeave={() => setActive(null)}>
           {ticks.map((t) => {
@@ -76,7 +76,7 @@ export function DaysLostPerMonth({ months }: { months: Month[] }) {
                   type="button"
                   onMouseEnter={() => setActive(i)}
                   onFocus={() => setActive(i)}
-                  aria-label={`${dayjs(m.month).format("MMMM YYYY")}: ${m.days} days lost, ${m.late} late turns`}
+                  aria-label={`${dayjs(m.month).format("MMMM YYYY")}: ${Math.round(m.days)} days lost, ${m.late} late turns`}
                   className="relative flex h-full w-[16%] max-w-[78px] cursor-pointer flex-col items-center"
                 >
                   <div className="absolute w-full rounded-2xl bg-well" style={{ top: TRACK_TOP, height: base - TRACK_TOP }} />
@@ -93,6 +93,8 @@ export function DaysLostPerMonth({ months }: { months: Month[] }) {
           <MonthTooltip m={months[selected]} index={selected} count={months.length} max={max} base={base} />
         </div>
       )}
+      {/* Narrow screens: the bars are too thin for a tooltip beside them, so the picked month shows below the chart. */}
+      {months.some((m) => m.days > 0) && months[selected] && <MonthDetails m={months[selected]} className="flex flex-wrap gap-x-5 gap-y-1 rounded-2xl bg-well px-4 py-3 sm:hidden" />}
     </Card>
   );
 }
@@ -104,14 +106,30 @@ function MonthTooltip({ m, index, count, max, base }: { m: Month; index: number;
   const top = Math.max(0, base - (m.days / max) * base - 20);
   return (
     <div
-      className="pointer-events-none absolute z-10 flex flex-col gap-2 whitespace-nowrap rounded-2xl border border-line-soft bg-white px-4 py-3.5 shadow-pop"
+      className="pointer-events-none absolute z-10 hidden flex-col gap-2 whitespace-nowrap rounded-2xl sm:flex border border-line-soft bg-white px-4 py-3.5 shadow-pop"
       style={{ left: center, top, transform: leftSide ? "translateX(calc(-100% - 46px))" : "translateX(46px)" }}
     >
-      <p className="text-sm font-semibold text-ink">{dayjs(m.month).format("MMMM YYYY")}</p>
-      <Row dot="bg-primary" label="Days lost" value={`${m.days} d`} />
-      <Row dot="bg-[#7c3aed]" label="Late turns" value={String(m.late)} />
-      <Row dot="bg-subtle" label="Top component" value={COMPONENT_LABEL[m.top_component]} />
+      <MonthRows m={m} />
     </div>
+  );
+}
+
+function MonthDetails({ m, className }: { m: Month; className: string }) {
+  return (
+    <div className={className}>
+      <MonthRows m={m} />
+    </div>
+  );
+}
+
+function MonthRows({ m }: { m: Month }) {
+  return (
+    <>
+      <p className="w-full text-sm font-semibold text-ink">{dayjs(m.month).format("MMMM YYYY")}</p>
+      <Row dot="bg-primary" label="Days lost" value={`${Math.round(m.days)} d`} />
+      <Row dot="bg-[#7c3aed]" label="Late turns" value={String(m.late)} />
+      <Row dot="bg-subtle" label="Top component" value={m.top_component ? COMPONENT_LABEL[m.top_component] : "None"} />
+    </>
   );
 }
 
@@ -119,7 +137,7 @@ function Row({ dot, label, value }: { dot: string; label: string; value: string 
   return (
     <div className="flex items-center gap-2 text-[13px]">
       <span className={cx("size-2 rounded-full", dot)} />
-      <span className="w-[104px] text-muted">{label}</span>
+      <span className="text-muted sm:w-[104px]">{label}</span>
       <span className="font-semibold text-ink">{value}</span>
     </div>
   );

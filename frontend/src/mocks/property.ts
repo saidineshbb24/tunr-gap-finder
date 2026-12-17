@@ -5,7 +5,6 @@ import { asList, MOCK_AS_OF, type MockHandler, MockHttpError, paged } from "./ty
 
 export const PROPERTIES: PropertyListItem[] = [
   { property_code: "BUCK01", name: "Buckley", units: 174, turns_in_range: 142, in_progress: 14, late: 9, at_risk: 4, late_pct: 0.31, avg_slip_days: 2.8, days_lost_per_100_units: 39.7, top_component: "overrun" },
-  { property_code: "COTT01", name: "Cottonwood", units: 151, turns_in_range: 116, in_progress: 11, late: 6, at_risk: 3, late_pct: 0.24, avg_slip_days: 2.1, days_lost_per_100_units: 27.2, top_component: "late_start" },
 ];
 
 export const NEIGHBORHOODS: NeighborhoodRollup[] = [

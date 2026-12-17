@@ -5,6 +5,7 @@ import { usePropertyTurns } from "@/api/property";
 import { useAsk } from "@/components/assistant/AskContext";
 import { Card, CardHeader } from "@/components/ui/Card";
 import { cx } from "@/components/ui/cx";
+import { SegmentedTabs } from "@/components/ui/SegmentedTabs";
 import { Icon } from "@/components/ui/IconCircle";
 import { EmptyState, InlineError } from "@/components/ui/States";
 import { StatusChip } from "@/components/ui/StatusChip";
@@ -17,8 +18,8 @@ import { turnReason } from "@/utils/turnReason";
 import { neighborhoodStyle } from "./neighborhoodStyle";
 
 export type ActionTab = "all" | "late" | "at_risk";
-const TAB_STATUS: Record<ActionTab, TurnStatus[]> = { all: ["late", "at_risk"], late: ["late"], at_risk: ["at_risk"] };
-const PAGE_SIZE = 20;
+export const TAB_STATUS: Record<ActionTab, TurnStatus[]> = { all: ["late", "at_risk"], late: ["late"], at_risk: ["at_risk"] };
+export const PAGE_SIZE = 20;
 /** Rows shown before "View all". */
 const PREVIEW_ROWS = 5;
 
@@ -127,7 +128,7 @@ export function ActionTable({ filters, tab, onTab, counts, search, component, on
               <span className="text-sm font-semibold text-ink">{t.unit_code}</span>
               <span className="text-xs text-muted">
                 {t.neighborhood_name}
-                {t.bedrooms != null && ` · ${t.bedrooms} bed`}
+                {t.bedrooms != null && (t.bedrooms === 0 ? " · Studio" : ` · ${t.bedrooms} bed`)}
               </span>
             </span>
           </span>
@@ -192,9 +193,8 @@ export function ActionTable({ filters, tab, onTab, counts, search, component, on
         className="pb-3 pl-3 pr-2"
         title="Turns that need action"
         subtitle={
-          filtered && !search.trim() ? (
+          (component || resourceId) && !search.trim() ? (
             <span className="inline-flex flex-wrap items-center gap-2">
-              {tab !== "all" && <FilterTag label={`Status: ${STATUS_LABEL[tab as TurnStatus]}`} onClear={() => onTab("all")} />}
               {component && <FilterTag label={`Primary cause: ${COMPONENT_LABEL[component]}`} onClear={onClearComponent} />}
               {resourceId && <FilterTag label={`Resource: ${resourceId}`} onClear={onClearResource} />}
             </span>
@@ -203,15 +203,27 @@ export function ActionTable({ filters, tab, onTab, counts, search, component, on
           )
         }
         right={
-          !filtered &&
-          total > PREVIEW_ROWS && (
-            <button type="button" onClick={() => setExpanded((e) => !e)} className="inline-flex cursor-pointer items-center gap-2 rounded-full px-3 py-2 text-sm font-medium text-ink-2 hover:bg-well">
-              {expanded ? "Show fewer" : `View all ${total}`}
-              <span aria-hidden className={cx("transition-transform", expanded && "-rotate-90")}>
-                →
-              </span>
-            </button>
-          )
+          <span className="flex flex-wrap items-center justify-end gap-2">
+            {/* Frame 04 tabs. Only the active tab shows a count: it is this table's own total (open turns), which can differ
+                from the KPI tiles, where late also counts finished turns. */}
+            <SegmentedTabs<ActionTab>
+              ariaLabel="Show turns by status"
+              value={tab}
+              onChange={onTab}
+              options={(["all", "late", "at_risk"] as const).map((k) => ({
+                key: k,
+                label: `${k === "all" ? "All" : STATUS_LABEL[k]}${k === tab && q.data ? ` ${q.data.pagination.total}` : ""}`,
+              }))}
+            />
+            {!filtered && total > PREVIEW_ROWS && (
+              <button type="button" onClick={() => setExpanded((e) => !e)} className="inline-flex cursor-pointer items-center gap-2 rounded-full px-3 py-2 text-sm font-medium text-ink-2 hover:bg-well focus-visible:outline-2 focus-visible:outline-primary">
+                {expanded ? "Show fewer" : `View all ${total}`}
+                <span aria-hidden className={cx("transition-transform", expanded && "-rotate-90")}>
+                  →
+                </span>
+              </button>
+            )}
+          </span>
         }
       />
       {q.error ? (
@@ -223,6 +235,7 @@ export function ActionTable({ filters, tab, onTab, counts, search, component, on
           <Table<TurnListItem>
             rowKey="turn_id"
             size="middle"
+            scroll={{ x: 1100 }}
             columns={columns}
             dataSource={rows}
             loading={q.isLoading || (q.isFetching && q.isPlaceholderData)}

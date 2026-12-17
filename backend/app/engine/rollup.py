@@ -171,10 +171,56 @@ class RollupIndex:
         length = (f.date_to - f.date_from).days + 1
         prev = Filters(f.date_from - timedelta(days=length), f.date_from - timedelta(days=1), f.neighborhoods, f.steps, f.statuses)
         avg, n_done = self._avg_slip(sel)
-        avg_prev, _ = self._avg_slip(self.select(prop, prev))
+        prev_sel = self.select(prop, prev)
+        avg_prev, _ = self._avg_slip(prev_sel)
+        # late_prev_range is a design extension (TRD 1.x change). Lateness is final once a turn is late, so the previous range
+        # can be counted honestly. At-risk and in-progress are states as of the data date only, so they get no previous value.
         return {"turns_in_range": n, "in_progress": sum(1 for t in sel if not t.completed), "late": late,
                 "late_pct": _r(late / n) if n else None, "at_risk": sum(1 for t in sel if t.at_risk), "avg_slip_days": _r(avg),
-                "avg_slip_prev_range": _r(avg_prev), "n_completed": n_done}
+                "avg_slip_prev_range": _r(avg_prev), "n_completed": n_done, "late_prev_range": sum(1 for t in prev_sel if t.late),
+                "trend": self.trend(prop, f)}
+
+    def trend(self, prop: str, f: Filters, weeks: int = 8) -> list[dict]:
+        """Design extension: average slip of finished turns and late turns, by week of move-out, for the tile sparklines.
+        The last `weeks` weeks of the range, oldest first. A week with too few finished turns has avg_slip_days None."""
+        by: dict[date, list[TurnFacts]] = {}
+        for t in self.select(prop, f):
+            by.setdefault(_week(t.move_out), []).append(t)
+        last = _week(f.date_to)
+        first = max(_week(f.date_from), last - timedelta(days=7 * (weeks - 1)))
+        out, week = [], first
+        while week <= last:
+            ts = by.get(week, [])
+            done = [t.slip_wd for t in ts if t.completed]
+            out.append({"week": week.isoformat(), "avg_slip_days": _r(sum(done) / len(done)) if done else None,
+                        "late": sum(1 for t in ts if t.late)})
+            week += timedelta(days=7)
+        return out
+
+    def days_lost_by_month(self, prop: str, f: Filters, months: int = 6) -> list[dict]:
+        """Design extension: own days lost (D24 rule), late turns and the top component by month of move-out, for the last
+        `months` calendar months ending at the range end. Neighborhood and step filters apply; the date range does not, so the
+        chart always shows six months of context."""
+        end = f.date_to.replace(day=1)
+        starts = []
+        y, m = end.year, end.month
+        for _ in range(months):
+            starts.append(date(y, m, 1))
+            y, m = (y - 1, 12) if m == 1 else (y, m - 1)
+        starts.reverse()
+        span = Filters(starts[0], f.date_to, f.neighborhoods, f.steps, f.statuses)
+        by: dict[str, list[TurnFacts]] = {}
+        for t in self.select(prop, span):
+            by.setdefault(t.move_out.strftime("%Y-%m"), []).append(t)
+        out = []
+        for s in starts:
+            key = s.strftime("%Y-%m")
+            ts = by.get(key, [])
+            lost = self._days_by_component(ts, f.steps)
+            total = sum(lost.values())
+            top = max(COMPONENTS, key=lambda c: (lost[c], -COMPONENTS.index(c))) if total > 0 else None
+            out.append({"month": key, "days": _r(total), "late": sum(1 for t in ts if t.late), "top_component": top})
+        return out
 
     def days_lost(self, prop: str, f: Filters) -> list[dict]:
         tot = self._days_by_component(self.select(prop, f), f.steps)
@@ -221,7 +267,7 @@ class RollupIndex:
         return {"filters": {"from": f.date_from.isoformat(), "to": f.date_to.isoformat(), "basis": "move_out_date"},
                 "tiles": self.tiles(prop, f), "days_lost_by_component": self.days_lost(prop, f),
                 "late_per_week": self.late_per_week(prop, f), "neighborhoods": self.neighborhoods(prop, f),
-                "insights": self.insights(prop, f)}
+                "insights": self.insights(prop, f), "days_lost_by_month": self.days_lost_by_month(prop, f)}
 
     # ------------------------------------------------------------------ the resource scorecard
     def _jobs(self, prop: str, f: Filters, step: str | None = None) -> list[ResourceJob]:
@@ -303,8 +349,10 @@ class RollupIndex:
                     if peer < MIN_DAYS_PER_TURN / 2 or v / peer < RATIO:
                         continue
                     ratio = v / peer
+                    total = v * len(by[n])
                     out.append({"kind": "neighborhood_component", "value": _r(ratio, 1),
                                 "text": f"{step} {PHRASE[c]} cost {n} {ratio:.1f}x more days per turn than other neighborhoods",
+                                "detail": f"{total:.0f} days across {len(by[n])} turns, {v:.1f} per turn against {peer:.1f} elsewhere.",
                                 "link": f"/properties/{prop}/turns?neighborhood={n}&component={c}&step={step}"})
         return out
 
@@ -328,6 +376,7 @@ class RollupIndex:
                     name = mine[rid][0].resource_name
                     out.append({"kind": "resource_component", "value": _r(v / peer, 1),
                                 "text": f"{name} {step.lower()} {PHRASE[c]}: {v:.1f} days per job against {peer:.1f} for other resources",
+                                "detail": f"That is {v / peer:.1f}x the other resources on {step}, across {len(mine[rid])} jobs.",
                                 "link": f"/properties/{prop}/resources?step={step}&resource_id={rid}"})
         return out
 

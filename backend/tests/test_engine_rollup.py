@@ -214,7 +214,7 @@ def test_the_planted_stories_surface_in_the_insights_and_the_scorecard(model):
 @needs_data
 def test_the_summary_has_the_shape_the_api_promises(model):
     s = model.rollup.summary("BUCK01", default_filters(model.as_of))
-    assert set(s) == {"filters", "tiles", "days_lost_by_component", "late_per_week", "neighborhoods", "insights"}
+    assert set(s) == {"filters", "tiles", "days_lost_by_component", "late_per_week", "neighborhoods", "insights", "days_lost_by_month"}
     assert s["filters"]["basis"] == "move_out_date"
     assert {"in_progress", "late", "late_pct", "at_risk", "avg_slip_days", "avg_slip_prev_range", "n_completed"} <= set(s["tiles"])
     assert s["tiles"]["in_progress"] == sum(1 for t in model.turns.by_id.values() if t.status == "in_progress")

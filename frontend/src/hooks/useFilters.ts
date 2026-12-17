@@ -1,6 +1,7 @@
 import dayjs from "dayjs";
 import { useCallback, useMemo } from "react";
 import { useSearchParams } from "react-router-dom";
+import { useProperties } from "@/api/property";
 import { STEPS, type Step } from "@/types/common.type";
 
 // Global filters live in the URL so a view can be shared and survives drill-down and back (TRD 11.1).
@@ -9,8 +10,8 @@ export const RANGE_PRESETS = [90, 180, 365] as const;
 export type RangePreset = (typeof RANGE_PRESETS)[number];
 
 export const DEFAULT_PROPERTY = "BUCK01";
-/** Data date of the demo data set. Replace with `as_of` from /properties once the backend serves it. */
-export const DATA_DATE = "2026-12-17";
+/** Fallback data date, used only until /properties answers with the real `as_of` (TRD 10, A8). */
+export const DATA_DATE = "2026-12-16";
 export const DEFAULT_RANGE: RangePreset = 90;
 
 export interface Filters {
@@ -20,19 +21,25 @@ export interface Filters {
   to: string;
   neighborhoods: string[];
   steps: Step[];
+  /** The data date the range ends on: `as_of` from /properties. */
+  dataDate: string;
+  /** False until the real data date is known. Queries wait on it so they never fetch a range twice. */
+  ready: boolean;
 }
 
 export function useFilters() {
   const [params, setParams] = useSearchParams();
+  const asOf = useProperties().data?.as_of;
+  const dataDate = asOf ? dayjs(asOf).format("YYYY-MM-DD") : DATA_DATE;
 
   const filters = useMemo<Filters>(() => {
     const raw = Number(params.get("range"));
     const range = (RANGE_PRESETS as readonly number[]).includes(raw) ? (raw as RangePreset) : DEFAULT_RANGE;
-    const to = DATA_DATE;
+    const to = dataDate;
     const from = dayjs(to).subtract(range, "day").format("YYYY-MM-DD");
     const steps = params.getAll("step").filter((s): s is Step => (STEPS as string[]).includes(s));
-    return { property: params.get("property") ?? DEFAULT_PROPERTY, range, from, to, neighborhoods: params.getAll("neighborhood"), steps };
-  }, [params]);
+    return { property: params.get("property") ?? DEFAULT_PROPERTY, range, from, to, neighborhoods: params.getAll("neighborhood"), steps, dataDate, ready: !!asOf };
+  }, [params, dataDate, asOf]);
 
   const update = useCallback(
     (patch: Partial<Pick<Filters, "property" | "range" | "neighborhoods" | "steps">>) => {

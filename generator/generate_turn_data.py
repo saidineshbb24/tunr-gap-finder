@@ -523,6 +523,42 @@ def plan_turns(P, rng, hist_start: date, n_inflight: int) -> list[SimpleNamespac
     return out
 
 
+PLANTED_LATE_DAYS = (30, 34, 38)  # D45: move-out this many days before the data date, one per neighborhood
+PLANTED_SERIAL_BASE = 100_000     # far above any regular serial, so their keyed random streams never collide
+
+
+def plant_late_turns(P, specs: list[SimpleNamespace]) -> list[SimpleNamespace]:
+    """D45: in-flight turns whose planned move-in ready has already passed, so the dashboard has Late rows.
+
+    Added after plan_turns and drawing no random numbers here, so every other turn, unit and row stays exactly as it was.
+    One per neighborhood, Lakeside first. The unit is the lowest unit_hmy in that neighborhood whose last move-out is at least
+    240 days earlier (the rule plan_turns uses) and that has no later turn.
+    """
+    units = P.units
+    last: dict[int, date] = {}
+    for s in specs:
+        last[s.unit_idx] = max(last.get(s.unit_idx, date(1990, 1, 1)), s.move_out)
+    names = sorted((n["name"] for n in P.neighs), key=lambda nm: (nm != "Lakeside", nm))
+    planted = []
+    for k, (days_back, neigh) in enumerate(zip(PLANTED_LATE_DAYS, names)):
+        mo = AS_OF_DATE - timedelta(days_back)
+        while mo.weekday() >= 5:  # a weekday move-out
+            mo -= timedelta(1)
+        idx = np.where(units.neighborhood_name.values == neigh)[0]
+        free = [int(i) for i in idx if (mo - last.get(int(i), date(1990, 1, 1))).days >= 240]
+        if not free:
+            log(f"WARNING: no free unit in {neigh} for a planted late turn, skipped")
+            continue
+        u = min(free, key=lambda i: int(units.iloc[i].unit_hmy))
+        last[u] = mo
+        r = units.iloc[u]
+        planted.append(SimpleNamespace(serial=PLANTED_SERIAL_BASE + k + 1, move_out=mo, unit_idx=u, hmy=int(r.unit_hmy),
+                                       unit_code=r.unit_code, bed=int(r.number_of_bedrooms), baths=float(r.number_of_bathrooms),
+                                       area=int(r.gross_area), neigh=r.neighborhood_name, neigh_id=r.neighbourhood_id,
+                                       inflight=True, forced=True, qa_case=False, planted_late=True))
+    return planted
+
+
 # --------------------------------------------------------------------------------------
 # Turn simulation
 # --------------------------------------------------------------------------------------
@@ -754,6 +790,8 @@ def simulate_property(P, specs, seed: int, vstress: dict) -> list[SimpleNamespac
         if not sp.inflight:
             sims.append(sim_turn(P, sp, calib, np.random.default_rng([seed, P.idx, sp.serial, 0]), vstress))
             continue
+        planted = getattr(sp, "planted_late", False)
+        accepted = False
         for k in range(1, 401 if sp.qa_case else 301):
             rng = np.random.default_rng([seed, P.idx, sp.serial, k])
             extra = (float(rng.uniform(2, 6)) * (1 + k // 10)) if sp.forced else 0.0
@@ -763,11 +801,21 @@ def simulate_property(P, specs, seed: int, vstress: dict) -> list[SimpleNamespac
                 if len(a_) == 2 and a_[0]["en"] <= AS_OF < a_[1]["assigned"]:
                     break
                 continue
+            if planted:  # D45: the whole plan is due before the data date and the home is still not ready
+                if t.qa_end > AS_OF and max(t.plan[s]["pf_dt"] for s in t.steps) < AS_OF:
+                    accepted = True
+                    break
+                continue
             behind = any(t.plan[s]["pf_dt"] < AS_OF < t.res[s]["end"] for s in t.steps)
             if t.qa_end > AS_OF and (behind or not sp.forced):
                 break
+        if planted and not accepted:
+            log(f"WARNING: planted late turn {sp.unit_code} found no late sample; it is left out")
+            continue
         sims.append(t)
-    sims.sort(key=lambda t: (t.mo, t.spec.serial))
+    # Planted turns go last, so existing turns keep their turn ids and every running id number in build_tables (D45).
+    sims = sorted((t for t in sims if not getattr(t.spec, "planted_late", False)), key=lambda t: (t.mo, t.spec.serial)) + \
+        sorted((t for t in sims if getattr(t.spec, "planted_late", False)), key=lambda t: (t.mo, t.spec.serial))
     # targets, vacancy, 30-day work orders
     days = np.array([t.days for t in sims if t.qa_end <= AS_OF])
     by = {b: np.array([t.days for t in sims if t.qa_end <= AS_OF and BAND(t.spec.bed) == b]) for b in range(3)}
@@ -787,7 +835,8 @@ def simulate_property(P, specs, seed: int, vstress: dict) -> list[SimpleNamespac
         t.vacant = (t.move_in - t.spec.move_out).days
         slip = max(0.0, t.wdays - t.planned_ready)
         t.wo_f = 1 + .5 * t.qa_failed + .03 * min(slip, 15)
-        f_all.append(t.wo_f)
+        if not getattr(t.spec, "planted_late", False):  # keeps every other turn's 30-day work-order count unchanged (D45)
+            f_all.append(t.wo_f)
     mf = float(np.mean(f_all))
     for t in sims:
         rng = np.random.default_rng([seed, P.idx, t.spec.serial, 98])
@@ -1661,6 +1710,7 @@ def main(argv=None) -> int:
         P = build_property(i, row, prng, fake, hist_start, AS_OF_DATE, vstress)
         n_if = int(round(P.c["units"] * prng.uniform(.03, .05)))
         specs = plan_turns(P, prng, hist_start, n_if)
+        specs += plant_late_turns(P, specs)  # D45; draws no random numbers, so the turns above are unchanged
         sims = simulate_property(P, specs, a.seed, vstress)
         P_list.append(P)
         sims_by_prop[P.code] = sims
@@ -1685,7 +1735,9 @@ def main(argv=None) -> int:
     sa = T["service_appointments"]
     for P in P_list:
         t_ = ti[ti.property_code == P.code]
-        log(f"  {P.code:8s} units={len(P.units):5d} turns={len(t_):5d} in_flight={(t_.status == 'in_flight').sum():3d} appointments={(sa.property_code == P.code).sum():6d}")
+        planted = sum(1 for t in sims_by_prop[P.code] if getattr(t.spec, "planted_late", False))
+        log(f"  {P.code:8s} units={len(P.units):5d} turns={len(t_):5d} in_flight={(t_.status == 'in_flight').sum():3d} "
+            f"planted_late={planted} appointments={(sa.property_code == P.code).sum():6d}")
     hard = [r for r in rep.rows if r["kind"] == "hard"]
     log(f"\nIntegrity checks (hard): {sum(r['status'] == 'PASS' for r in hard)} of {len(hard)} passed")
     log("\nCalibration and story checks (warnings only)")
