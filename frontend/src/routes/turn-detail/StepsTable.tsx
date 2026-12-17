@@ -146,7 +146,7 @@ export function StepsTable({ turn, highlighted, pendingStep, saveError, onEdit, 
   ];
 
   return (
-    <Card className="flex flex-col px-3 pb-3 pt-[22px]">
+    <Card className="flex min-w-0 flex-col px-3 pb-3 pt-[22px]">
       <CardHeader className="pb-4 pl-3" title="Steps" subtitle="Only the components that moved the date are shown" />
       {saveError != null && (
         <div className="px-3 pb-3">

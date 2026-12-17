@@ -1,6 +1,6 @@
 // S3 Turn detail (TRD 11.4), from the Figma frame "07 · Turn detail".
 import { App } from "antd";
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useState } from "react";
 import { useParams } from "react-router-dom";
 import { useClearPlannedFinish, useSetPlannedFinish, useTurn } from "@/api/turn";
 import { ErrorState } from "@/components/ui/States";
@@ -15,7 +15,6 @@ import { StepsTable } from "./turn-detail/StepsTable";
 import { TurnDetailSkeleton } from "./turn-detail/TurnDetailSkeleton";
 import { TurnHeader } from "./turn-detail/TurnHeader";
 import { TurnOverview } from "./turn-detail/TurnOverview";
-import { WhyLateCard } from "./turn-detail/WhyLateCard";
 
 function describe(e: unknown): string {
   const msg = e instanceof Error ? e.message : "Unknown error";
@@ -34,16 +33,10 @@ export default function TurnDetail() {
   const [highlighted, setHighlighted] = useState<Step | null>(null);
   const [pendingStep, setPendingStep] = useState<Step | null>(null);
   const [saveError, setSaveError] = useState<unknown>(null);
-  const whyRef = useRef<HTMLElement>(null);
 
   const selectStep = useCallback((step: Step) => {
     setHighlighted(step);
     document.getElementById(`step-row-${step.replace(/\s/g, "-")}`)?.scrollIntoView({ behavior: "smooth", block: "center" });
-  }, []);
-
-  const showWhy = useCallback(() => {
-    whyRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
-    whyRef.current?.focus({ preventScroll: true });
   }, []);
 
   if (isLoading) return <TurnDetailSkeleton />;
@@ -90,14 +83,13 @@ export default function TurnDetail() {
 
   return (
     <div className="stagger flex flex-col gap-5">
-      <TurnHeader turn={turn} onSetPlanDate={open ? () => setEditing(open) : undefined} onWhy={showWhy} />
+      <TurnHeader turn={turn} onSetPlanDate={open ? () => setEditing(open) : undefined} />
       <TurnOverview turn={turn} />
       <StepJourney turn={turn} onSelectStep={selectStep} />
-      <div className="flex items-start gap-4">
+      <div className="grid grid-cols-1 items-start gap-4 xl:grid-cols-[minmax(0,35fr)_minmax(0,65fr)]">
         <DaysLostCard turn={turn} onSelectStep={selectStep} />
-        <WhyLateCard ref={whyRef} turn={turn} />
+        <StepsTable turn={turn} highlighted={highlighted} pendingStep={pendingStep} saveError={saveError} onEdit={setEditing} onClear={clear} />
       </div>
-      <StepsTable turn={turn} highlighted={highlighted} pendingStep={pendingStep} saveError={saveError} onEdit={setEditing} onClear={clear} />
       <OverrideModal step={editing} asOf={turn.as_of} onCancel={() => setEditing(null)} onSave={save} />
     </div>
   );

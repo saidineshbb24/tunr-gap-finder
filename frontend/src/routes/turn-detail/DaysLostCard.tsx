@@ -64,7 +64,7 @@ export function DaysLostCard({ turn, onSelectStep }: Props) {
   const empty = items.length === 0 && slip <= 0;
 
   return (
-    <Card className="flex min-w-0 flex-[820_1_0] flex-col gap-[18px] px-6 py-[22px]">
+    <Card className="flex min-w-0 flex-col gap-[18px] px-6 py-[22px]">
       <CardHeader
         title={`Where the ${Math.max(0, slip).toFixed(1)} days went`}
         subtitle="Own days on the critical path, in time order. They add up to the slip."

@@ -140,6 +140,8 @@ function Note({ s }: { s: TurnStep }) {
 const BAR_H = "h-6";
 const PLANNED_CLASS = "border border-dashed border-subtle bg-track";
 
+const ALLOWANCE_CLASS = "border border-dashed border-primary-300 bg-primary-100/60";
+
 const SEG_CLASS: Record<SegKind, string> = {
   actual: "bg-brand",
   lost: "bg-warning",
@@ -160,6 +162,7 @@ function Legend() {
       {item(SEG_CLASS.actual, "Actual")}
       {item(SEG_CLASS.lost, "Days lost")}
       {item(SEG_CLASS.predicted, "Predicted")}
+      {item(ALLOWANCE_CLASS, "Plan allowance")}
     </div>
   );
 }
@@ -202,6 +205,13 @@ export function StepJourney({ turn, onSelectStep }: { turn: TurnDetail; onSelect
   const span = (from: number, to: number): CSSProperties => ({ left: `${pct(from)}%`, width: `${Math.max(0.4, pct(to) - pct(from))}%` });
   const asOfPct = pct(asOf);
 
+  // Plan allowance (D40): the cushion between the end of the planned step chain and the planned move-in ready date.
+  const plannedReady = wallTime(turn.planned_move_in_ready);
+  const predictedReady = wallTime(turn.predicted_move_in_ready);
+  const chainEnd = rows.reduce<number | null>((m, r) => (r.planned && onPath(r.s) && (m == null || r.planned[1] > m) ? r.planned[1] : m), null);
+  const allowance = chainEnd != null && plannedReady != null && plannedReady > chainEnd ? ([chainEnd, plannedReady] as const) : null;
+  const allowanceDays = Math.abs(turn.slip_by_component?.plan_allowance ?? 0);
+
   return (
     <Card className="flex flex-col gap-5 px-6 pb-6 pt-[22px]">
       <CardHeader title="Step timeline" subtitle="Planned window (outline) against actual or predicted work (filled)." right={<Legend />} />
@@ -212,6 +222,8 @@ export function StepJourney({ turn, onSelectStep }: { turn: TurnDetail; onSelect
           {ticks.map((t) => (
             <span key={t} className="absolute inset-y-0 w-px bg-line-soft" style={{ left: `${pct(t)}%` }} />
           ))}
+          {plannedReady != null && <span className="absolute inset-y-0 w-px bg-primary-300" style={{ left: `${pct(plannedReady)}%` }} />}
+          {predictedReady != null && <span className="absolute inset-y-0 w-px border-l border-dashed border-amber" style={{ left: `${pct(predictedReady)}%` }} />}
         </div>
 
         <ol className="relative flex flex-col">
@@ -273,6 +285,28 @@ export function StepJourney({ turn, onSelectStep }: { turn: TurnDetail; onSelect
               </li>
             );
           })}
+          {allowance && (
+            <li>
+              <div className="grid h-[58px] w-full items-center" style={{ gridTemplateColumns: `${LABEL_COL}px 1fr` }}>
+                <span className="flex min-w-0 flex-col gap-0.5 pr-3 pl-1">
+                  <span className="truncate text-[15px] font-semibold text-ink">Plan allowance</span>
+                  <span className="truncate text-xs text-muted">{allowanceDays > 0 ? `${allowanceDays.toFixed(1)} working days` : "Cushion before the planned date"}</span>
+                </span>
+                <Tooltip
+                  title="Spare time built into the plan, because most past turns of this kind ran longer than their steps add up to. Delays use it up first; the turn is only late once they go past it."
+                  mouseEnterDelay={0.15}
+                >
+                  <span className="relative block h-full">
+                    <span className={cx("absolute top-1/2 -translate-y-1/2 rounded-md", BAR_H, ALLOWANCE_CLASS)} style={span(allowance[0], allowance[1])} />
+                    <span className="absolute top-1/2 -translate-y-1/2 whitespace-nowrap pl-2.5 text-[13px] text-muted" style={{ left: `${pct(allowance[1])}%` }}>
+                      <span className="font-semibold text-ink">Planned ready {formatDay(turn.planned_move_in_ready)}</span>
+                      {predictedReady != null && <span className="italic"> · Predicted {formatDay(turn.predicted_move_in_ready)}</span>}
+                    </span>
+                  </span>
+                </Tooltip>
+              </div>
+            </li>
+          )}
         </ol>
 
         {/* Axis */}

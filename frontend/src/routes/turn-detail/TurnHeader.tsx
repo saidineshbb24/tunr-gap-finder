@@ -2,7 +2,6 @@ import { Tooltip } from "antd";
 import { Link } from "react-router-dom";
 import calendarIcon from "@/assets/turn-detail/calendar.svg";
 import chevBack from "@/assets/turn-detail/chev-back.svg";
-import sparkleWhite from "@/assets/turn-detail/sparkle-white.svg";
 import timeAmber from "@/assets/turn-detail/time-amber.svg";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { Icon, IconCircle } from "@/components/ui/IconCircle";
@@ -15,7 +14,6 @@ import { DataIncompleteChip } from "./chips";
 interface Props {
   turn: TurnDetail;
   onSetPlanDate?: () => void;
-  onWhy: () => void;
 }
 
 /** Status chip as drawn in the design: the at-risk chip carries a clock icon; the others use the shared chip. */
@@ -35,7 +33,7 @@ function HeaderStatus({ turn }: { turn: TurnDetail }) {
   );
 }
 
-export function TurnHeader({ turn, onSetPlanDate, onWhy }: Props) {
+export function TurnHeader({ turn, onSetPlanDate }: Props) {
   const search = useFilterSearch();
   const neighborhoodSearch = new URLSearchParams(search);
   neighborhoodSearch.set("neighborhood", turn.neighborhood_name);
@@ -101,17 +99,6 @@ export function TurnHeader({ turn, onSetPlanDate, onWhy }: Props) {
             className="pr-[18px]"
           >
             Set a plan date
-          </PillButton>
-          <PillButton
-            variant="primary"
-            onClick={onWhy}
-            leading={
-              <IconCircle size={32} variant="glass">
-                <Icon src={sparkleWhite} size={16} />
-              </IconCircle>
-            }
-          >
-            Why is this late?
           </PillButton>
         </>
       }
