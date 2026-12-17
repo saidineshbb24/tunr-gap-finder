@@ -1,0 +1,119 @@
+# Turn Gap Finder
+
+Turn Gap Finder shows managers where each home turn loses days against its plan, which step and resource lost them, and when the home will be ready.
+
+## Places
+
+**Property**:
+One community of homes managed together, such as Buckley or Cottonwood.
+_Avoid_: community, base, site, installation
+
+**Neighborhood**:
+A named group of homes within a property.
+_Avoid_: area, section, zone
+
+**Portfolio**:
+All the properties a manager or region can see, taken together.
+_Avoid_: enterprise view, all sites
+
+## Turns and steps
+
+**Turn**:
+Everything that happens to one home between one family moving out and the next moving in.
+_Avoid_: make-ready (only the work part of a turn), job, vacancy
+
+**Step**:
+One stage of the work in a turn: Inspection, Repairs, Paint, Flooring, Cleaning or Final QA.
+_Avoid_: task, phase, work order (a work order is how a step is recorded, not the step itself)
+
+**Attempt**:
+One try at a step. A step that could not be completed and was retried has two attempts.
+_Avoid_: retry step, rework step
+
+**Resource**:
+The technician or vendor assigned to do a step.
+_Avoid_: assignee, crew, worker
+
+**Move-out**:
+The day the previous family leaves; the moment a turn begins.
+_Avoid_: vacate date, start date
+
+**Move-in ready**:
+The moment Final QA passes and the home can be handed to the next family.
+_Avoid_: ready, complete, done (ambiguous without "move-in")
+
+**Ready time**:
+The earliest moment a step could start, because every step before it has finished.
+_Avoid_: available date, release time
+
+## Plans and slippage
+
+**Planned finish**:
+When a step should finish, based on what similar homes took before, unless a manager has set it.
+_Avoid_: due date, target date, SLA
+
+**Override**:
+A planned finish set by a manager instead of the estimate.
+_Avoid_: manual date, adjustment
+
+**Gap**:
+How many days later (or earlier) a step finished than its planned finish.
+_Avoid_: delay (used loosely for any lateness), variance
+
+**Slip**:
+How many days later a whole turn becomes move-in ready than planned.
+_Avoid_: turn gap, overall delay
+
+**Late turn**:
+A turn that became move-in ready at least one day after plan, or is still in progress after its planned move-in ready has passed.
+_Avoid_: delayed turn, overdue turn
+
+**At-risk turn**:
+A turn still in progress, not yet past its planned move-in ready, whose predicted move-in ready is at least one day after plan.
+_Avoid_: late turn (a late turn has already missed its plan; an at-risk turn is predicted to)
+
+## Where the days went
+
+**Days-lost breakdown**:
+A step's gap split into parts that add up to it exactly.
+_Avoid_: root cause analysis, cause (a single cause is what we moved away from)
+
+**Component**:
+One part of a days-lost breakdown: carried over, late assignment, late start or overrun.
+_Avoid_: cause, reason, factor
+
+**Carried over**:
+Days a step starts behind because earlier steps finished late.
+_Avoid_: upstream push, knock-on delay, inherited delay
+
+**Late assignment**:
+Days lost because a step was given to a resource later than usual.
+_Avoid_: assignment delay, dispatch delay
+
+**Late start**:
+Days lost between assignment and the work actually starting, beyond what is usual.
+_Avoid_: no-show (one kind of late start, not a synonym), scheduling delay
+
+**Overrun**:
+Days lost because the work itself took longer than usual.
+_Avoid_: slow work, duration delay
+
+**Recovered days**:
+Days a step gives back by going faster than usual, shown as a negative component.
+_Avoid_: savings, gain
+
+**Primary cause**:
+The largest of a step's own components (late assignment, late start or overrun).
+_Avoid_: root cause (that is the root step)
+
+**Root step**:
+The earlier step where carried-over days were first lost.
+_Avoid_: source step, culprit
+
+**Insight**:
+A short, rule-based finding that points a manager at where days are being lost, with the number behind it.
+_Avoid_: alert, AI insight (insights are rules, not AI)
+
+**Cause catalogue**:
+The full list of known reasons a turn can be late, including ones the data cannot show yet.
+_Avoid_: cause list, taxonomy

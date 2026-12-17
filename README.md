@@ -1,0 +1,87 @@
+# Turn Gap Finder
+
+Shows managers, by neighborhood and property, where a home turn (move-out to move-in) is falling behind plan, **where every lost day went**, and when the home will be ready, so the gaps are closed before they delay move-in.
+
+Hackathon build: Thu 17 Dec 10:00 to Fri 18 Dec 10:00, demo Fri 10:30.
+
+## Links
+- Figma: _add link_
+- Slack thread: _add link_
+- Backup demo video: _add link_
+
+## Where things live
+| File | What it is | Owner |
+|---|---|---|
+| `docs/TRD.md` | Technical requirements, the source of truth for what we build | Product lead |
+| `docs/cause-catalogue.md` | Every known cause of turn delay, and whether we build, proxy or only envision it | Product lead |
+| `docs/decisions.md` | Decision log: what we agreed, rejected or changed, and why | Everyone |
+| `docs/data-generator-prompt.md` | Prompt for the synthetic data generator | QA |
+| `docs/design/` | Exported key screens at each checkpoint | Designer |
+
+## How we agree or disagree on changes
+1. The docs are the source of truth. If you want to change the plan, the scope or a rule, **open a PR that edits the doc** and add or update a row in `docs/decisions.md` with status `Proposed`.
+2. One other teammate approves. On merge, set the row to `Agreed`. If it is turned down, set it to `Rejected` and keep the row as the record of why.
+3. Quick questions go in PR review comments on the exact line. Bigger ones go in a GitHub Issue labelled `decision`.
+4. Tasks: one GitHub Issue per task, assigned to one person, on the GitHub Projects board (To do, Doing, Review, Done). Checkpoints are milestones.
+5. Diagrams go in Mermaid inside the markdown, so they render on GitHub and diff cleanly.
+6. Post a short summary in the Slack thread at each checkpoint, with links to the PRs.
+
+## Versioning the TRD
+The TRD is versioned so everyone knows which version the code is built against.
+
+| Version | Meaning | When it changes |
+|---|---|---|
+| **0.x** | Draft, open for grilling. Do not build against it yet | Each merged PR that changes the TRD bumps the minor number (0.1 → 0.2) |
+| **1.0** | Agreed at kick-off after grilling. The API contract (§10) is frozen. Build against this | Set once, when the team agrees the grilled draft |
+| **1.x** | Agreed change during the build | Each merged PR that changes behaviour, scope, the API or a rule bumps it (1.0 → 1.1) |
+| no bump | Typos, wording, formatting with no change in meaning | Never bumps the version |
+
+**Every PR that changes the TRD must:**
+1. Bump the **Version** row in the TRD header (unless it is a no-bump change).
+2. Add a row to the TRD's **Change log** (last section): version, date, what changed, decision IDs.
+3. Add or update the matching row in `docs/decisions.md`.
+4. Get one teammate's approval before merging.
+
+**How we work against it:**
+- Code follows the latest **1.x** version on the main branch. If code needs behaviour the TRD does not describe, change the TRD first (PR plus decision row), then the code.
+- The PR description names the TRD version it was built against.
+- A merged 1.x change that affects someone else's work is posted in the Slack thread with the new version number.
+- When the TRD reaches 1.0, tag the commit `trd-v1.0` so it is easy to compare later versions.
+
+## Claude Code plugins
+`.claude/settings.json` in this repo lists the team's plugins. When you open the repo in Claude Code and trust the folder, it offers to install them. Accept, then run `/plugin` to confirm they are enabled.
+
+| Plugin | Source | Use it for |
+|---|---|---|
+| `andrej-karpathy-skills` | karpathy-skills marketplace | Coding discipline: state assumptions, keep it simple, verify before saying done |
+| `mattpocock-skills` | Official marketplace | `grilling` the TRD, `tdd`, `diagnosing-bugs`, `code-review`, `domain-modeling` (keeps `GLOSSARY.md` honest) |
+| `superpowers` | Official marketplace | Brainstorming before building, writing plans, subagent-driven development, systematic debugging, verifying before completion |
+| `frontend-design` | Official marketplace | Dashboard screens that look designed, not generated. For the designer and frontend |
+
+**Which skill when** (they overlap, so pick one per job):
+- **Planning a feature:** superpowers brainstorming, then writing plans.
+- **Test first:** mattpocock `tdd`.
+- **A stubborn bug:** mattpocock `diagnosing-bugs`.
+- **Before a PR:** mattpocock `code-review`.
+- **Stress-testing a doc:** mattpocock `grilling`.
+
+**Rules:**
+- Plugins come only from the official marketplace (curated, pinned to a commit) or the karpathy marketplace the team already uses.
+- Don't add new plugins during the build. If you want one, propose it as a decision row.
+- More plugins mean more context used and slower sessions, so add one at a time, and only for a job you are actually doing.
+
+## Guardrails (hackathon rules plus client safety)
+- This repo is **private**. Only the four of us are invited.
+- **No production records.** Turn data is synthetic, generated by the seeded generator. It is calibrated to the approved KPI exports (decision D3).
+- **Never copy csp-be or csp-fe source code** into this repo. The generator mirrors table and column names only.
+- **Never commit** the KPI PDFs, `property_calibration.csv`, UAT extracts or generated data (`out/`). Share the KPI files through the team drive; the seed makes the generated data reproducible.
+- **No secrets in git.** Keep API keys in `.env`, which is git-ignored.
+
+## Run
+_Fill in once the stack is chosen at kick-off._
+```bash
+# generate data
+python generator/generate_turn_data.py --properties 2 --seed 42 --out ./out
+# backend
+# frontend
+```

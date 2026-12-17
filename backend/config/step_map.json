@@ -1,0 +1,11 @@
+{
+  "_comment": "Decision D8: work_type is free text, so steps come from this lookup. First match wins. Anything unmatched on a Technician Work order becomes Repairs and is recorded in data_issues.",
+  "rules": [
+    {"step": "Final QA", "work_type_equals": ["Final Walk Through"]},
+    {"step": "Inspection", "record_type": "Inspection", "work_type_equals": ["Final Move Out Inspection", "Pre-Move Out Inspection"]},
+    {"step": "Paint", "work_type_contains": ["Paint"]},
+    {"step": "Flooring", "work_type_contains": ["Floor", "Carpet"]},
+    {"step": "Cleaning", "work_type_contains": ["Clean"]}
+  ],
+  "fallback": {"step": "Repairs", "data_issue": "unmapped_work_type"}
+}

@@ -1,0 +1,15 @@
+# Never commit generated data, KPI exports, UAT extracts or secrets (see README Guardrails)
+out/
+*.csv
+!docs/**/*.csv
+property_calibration.csv
+*.xlsx
+*.pdf
+.env
+.venv/
+__pycache__/
+
+backend/data/
+frontend/node_modules/
+frontend/dist/
+*.tsbuildinfo

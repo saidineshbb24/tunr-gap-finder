@@ -1,0 +1,5 @@
+numpy>=1.26
+pandas>=2.1
+faker>=24
+# Tier 3 only (ml_features baseline model). Use --skip-ml to run without it.
+scikit-learn>=1.4
