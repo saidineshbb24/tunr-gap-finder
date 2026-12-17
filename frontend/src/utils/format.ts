@@ -61,7 +61,7 @@ export const COMPONENT_LABEL: Record<ComponentOrCarried, string> = {
 };
 
 export const STATUS_LABEL: Record<TurnStatus, string> = {
-  late: "Late",
+  late: "Needs attention", // the status: planned move-in ready has passed (still `late` in code and the API)
   at_risk: "At risk",
   on_track: "On track",
   completed: "Completed",

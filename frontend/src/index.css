@@ -311,6 +311,33 @@
   }
 }
 
+/* Card glow, light theme only: on a white card the dark-theme glow is too faint, so here it gets a 2 px ring in the full
+   primary colour, a stronger and tighter spotlight fill (about 14%), and a soft primary halo outside the card on hover.
+   The dark theme keeps the rules above unchanged. */
+:root:not(.dark) .glow::before {
+  padding: 2px;
+  background: radial-gradient(220px circle at var(--glow-x) var(--glow-y), var(--color-primary), transparent 70%);
+}
+:root:not(.dark) .glow::after {
+  background: radial-gradient(260px circle at var(--glow-x) var(--glow-y), color-mix(in oklab, var(--color-primary) 14%, transparent), transparent 65%);
+}
+:root:not(.dark) .glow {
+  transition:
+    box-shadow 300ms ease,
+    transform 200ms ease-out;
+}
+:root:not(.dark) .glow:hover {
+  box-shadow:
+    var(--shadow-card),
+    0 0 0 1px color-mix(in oklab, var(--color-primary) 18%, transparent),
+    0 10px 32px -8px color-mix(in oklab, var(--color-primary) 38%, transparent);
+}
+@media (hover: none) {
+  :root:not(.dark) .glow:hover {
+    box-shadow: var(--shadow-card);
+  }
+}
+
 /* Headline shine (React Bits Shiny Text style): one sweep of the primary colour across the text, 600 ms after load, then it
    rests on the normal ink colour. Never loops. Without background-clip support, or under reduced motion, it is plain text. */
 @supports ((-webkit-background-clip: text) or (background-clip: text)) {

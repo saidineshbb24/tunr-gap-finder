@@ -79,7 +79,7 @@ export function DaysLostPerMonth({ months, rangeLabel }: { months: Month[]; rang
                   type="button"
                   onMouseEnter={() => setActive(i)}
                   onFocus={() => setActive(i)}
-                  aria-label={`${dayjs(m.month).format("MMMM YYYY")}: ${Math.round(m.days)} days lost, ${m.late} late turns`}
+                  aria-label={`${dayjs(m.month).format("MMMM YYYY")}: ${Math.round(m.days)} days lost, ${m.late} needing attention`}
                   className="relative flex h-full w-[16%] max-w-[78px] cursor-pointer flex-col items-center"
                 >
                   <div className="absolute w-full rounded-2xl bg-well" style={{ top: TRACK_TOP, height: base - TRACK_TOP }} />
@@ -130,7 +130,7 @@ function MonthRows({ m }: { m: Month }) {
     <>
       <p className="w-full text-sm font-semibold text-ink">{dayjs(m.month).format("MMMM YYYY")}</p>
       <Row dot="bg-primary" label="Days lost" value={`${Math.round(m.days)} d`} />
-      <Row dot="bg-[#7c3aed]" label="Late turns" value={String(m.late)} />
+      <Row dot="bg-[#7c3aed]" label="Needs attention" value={String(m.late)} />
       <Row dot="bg-subtle" label="Top component" value={m.top_component ? COMPONENT_LABEL[m.top_component] : "None"} />
     </>
   );

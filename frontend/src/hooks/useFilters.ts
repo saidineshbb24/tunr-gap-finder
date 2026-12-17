@@ -95,8 +95,9 @@ export function useFilters() {
     [setParams],
   );
 
-  /** Filters that differ from the default: each picked neighborhood or step, plus a non-default range. */
-  const activeCount = filters.neighborhoods.length + filters.steps.length + (filters.range === DEFAULT_RANGE ? 0 : 1);
+  /** How many filters are on, by kind (at most 3): a non-default range, a neighborhood choice, a step choice.
+   *  Picking three neighborhoods is one filter, not three. Empty means all, so it is not counted. */
+  const activeCount = (filters.range === DEFAULT_RANGE ? 0 : 1) + (filters.neighborhoods.length > 0 ? 1 : 0) + (filters.steps.length > 0 ? 1 : 0);
 
   return { filters, update, reset, activeCount };
 }

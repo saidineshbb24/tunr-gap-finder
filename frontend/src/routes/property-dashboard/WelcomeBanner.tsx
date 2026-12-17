@@ -50,7 +50,7 @@ export function WelcomeBanner({
   const atRisk = needYou == null ? 0 : Math.min(tiles.at_risk, needYou);
   const runningLate = needYou == null ? 0 : needYou - atRisk;
 
-  // Kept short: one headline count, then the split into at risk and running late. If the count could not load, say
+  // Kept short: one headline count, then the split into needs attention and at risk. If the count could not load, say
   // nothing about numbers. The day figure is only shown when nothing needs attention, because avg_slip_days is the
   // average over completed turns (TRD S1 tiles).
   const headline = needActionFailed
@@ -58,9 +58,10 @@ export function WelcomeBanner({
     : needYou == null
       ? "Checking your turns…"
       : needYou === 0
-        ? "No turns need your attention right now."
-        : `${count(needYou, "turn needs", "turns need")} your attention.`;
-  const parts = [atRisk > 0 && `${atRisk} at risk`, runningLate > 0 && `${runningLate} running late`].filter(Boolean);
+        ? "No turns need action right now."
+        : `${count(needYou, "turn needs", "turns need")} action.`;
+  // "Needs attention" is the status of open turns past their plan (runningLate); at risk are predicted to miss it.
+  const parts = [runningLate > 0 && `${runningLate} ${runningLate === 1 ? "needs" : "need"} attention`, atRisk > 0 && `${atRisk} at risk`].filter(Boolean);
   const summary =
     needYou != null && needYou > 0 && parts.length > 0
       ? `${parts.join(", ")}.`

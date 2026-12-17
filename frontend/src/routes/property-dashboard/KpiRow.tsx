@@ -150,12 +150,12 @@ export function KpiRow({
       />
       <Tile
         order={1}
-        label="Late turns"
+        label="Needs attention"
         value={<CountUp value={tiles.late} />}
         delta={late && <Delta {...late} title={`${tiles.late_prev_range} late ${vs}`} />}
         onClick={() => onPickStatus("late")}
         trend={lateTrend}
-        meta={<span>{tiles.late_pct == null ? "No turns in range" : `${formatPct(tiles.late_pct)} of turns moved out in ${label.current.toLowerCase()}`}</span>}
+        meta={<span>{tiles.late_pct == null ? "No turns in range" : `${formatPct(tiles.late_pct)} of turns moved out in ${label.current.toLowerCase()} ran past plan`}</span>}
       />
       <Tile
         order={2}
