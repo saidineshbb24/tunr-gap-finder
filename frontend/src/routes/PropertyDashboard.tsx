@@ -80,6 +80,8 @@ export default function PropertyDashboard() {
 
   return (
     <>
+      {/* Load sequence: each section rises 70 ms after the one above (the `stagger` utility in index.css). */}
+      <div className="stagger flex w-full flex-col gap-5">
       <WelcomeBanner
         propertyName={propertyName}
         tiles={s.tiles}
@@ -92,7 +94,6 @@ export default function PropertyDashboard() {
         onReviewAtRisk={() => navigate(`/turns${keep ? `${keep}&` : "?"}status=attention`)}
       />
       <FilterRow neighborhoodNames={allNeighborhoods} search={search} onSearch={setSearch} />
-      <div className="w-full animate-rise motion-reduce:animate-none">
       <KpiRow
         tiles={s.tiles}
         latePerWeek={s.late_per_week}
@@ -100,15 +101,14 @@ export default function PropertyDashboard() {
         onPickStatus={(st: TurnStatus) => showTable(st === "late" ? "late" : "at_risk")}
         onPickInProgress={() => showTable("all")}
       />
-      </div>
-      <div className="flex w-full flex-col items-stretch gap-4 xl:flex-row animate-rise [animation-delay:80ms] motion-reduce:animate-none">
+      <div className="flex w-full flex-col items-stretch gap-4 xl:flex-row">
         <DaysLostPerMonth months={s.days_lost_by_month ?? []} />
         <WhereDaysGo items={s.days_lost_by_component} insight={s.insights[0]} onPick={(c) => showTable("all", c)} />
         <MoveInCalendar filters={filters} />
       </div>
       <ActionTable
         ref={tableRef}
-        className="w-full animate-rise [animation-delay:160ms] motion-reduce:animate-none"
+        className="w-full"
         filters={filters}
         tab={tab}
         onTab={setTab}
@@ -119,6 +119,7 @@ export default function PropertyDashboard() {
         resourceId={resourceId}
         onClearResource={clearResource}
       />
+      </div>
     </>
   );
 }

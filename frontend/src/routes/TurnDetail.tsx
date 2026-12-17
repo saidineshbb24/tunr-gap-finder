@@ -89,7 +89,7 @@ export default function TurnDetail() {
   const open = nextStep(turn);
 
   return (
-    <div className="flex flex-col gap-5">
+    <div className="stagger flex flex-col gap-5">
       <TurnHeader turn={turn} onSetPlanDate={open ? () => setEditing(open) : undefined} onWhy={showWhy} />
       <TurnOverview turn={turn} />
       <StepJourney turn={turn} onSelectStep={selectStep} />

@@ -18,7 +18,7 @@ import { type ValueTile, ValueTiles } from "./money/ValueTiles";
 
 function LoadingBody() {
   return (
-    <div className="flex w-full flex-col gap-5" aria-busy="true" aria-label="Loading money view">
+    <div className="stagger flex w-full flex-col gap-5" aria-busy="true" aria-label="Loading money view">
       <div className="rounded-[28px] bg-surface p-8 shadow-card">
         <Skeleton active paragraph={{ rows: 4 }} />
       </div>
@@ -64,7 +64,7 @@ export default function Money() {
   }, [money.data, properties.data, filters.property, propertyName]);
 
   return (
-    <div className="flex w-full flex-col gap-5">
+    <div className="stagger flex w-full flex-col gap-5">
       <PageHeader title="Money" subtitle="What slipped days cost in rent, and what one day saved is worth." actions={<RangePicker look="calendar" />} />
 
       {money.error && !money.data ? (

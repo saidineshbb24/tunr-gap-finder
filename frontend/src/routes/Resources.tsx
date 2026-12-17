@@ -73,7 +73,7 @@ export default function Resources() {
   };
 
   return (
-    <main className="flex flex-col gap-5">
+    <main className="stagger flex flex-col gap-5">
       <PageHeader
         title="Resources"
         subtitle="How fast each technician and vendor starts and finishes, against the step's usual time."
