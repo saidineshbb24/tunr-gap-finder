@@ -9,6 +9,7 @@ import { RANGE_LABEL, useFilterSearch, useFilters } from "@/hooks/useFilters";
 import type { ResourceDetail, ResourceTurn, WorkTypeRow } from "@/types/resource.type";
 import { formatPct, formatSlip, initials } from "@/utils/format";
 import { formatWork, TYPE_ROLE } from "./scoring";
+import { TablePager, usePagedRows } from "@/components/ui/pagination";
 
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
@@ -122,6 +123,7 @@ function WorkTypes({ d }: { d: ResourceDetail }) {
   const pct = (v: number) => `${max > 0 ? (Math.max(v, 0) / max) * 100 : 0}%`;
   const work = (v: number) => formatWork(v, d.working_day_hours);
   const cell = "py-2.5 pr-3 text-[13px]";
+  const { pageRows, ...pager } = usePagedRows(d.work_types);
   return (
     <section className="rounded-2xl bg-surface px-4 py-4 shadow-card">
       <h3 className="text-sm font-semibold text-ink">Time per work type</h3>
@@ -132,6 +134,7 @@ function WorkTypes({ d }: { d: ResourceDetail }) {
       {d.work_types.length === 0 ? (
         <p className="py-3 text-[13px] text-muted">No finished jobs in this range yet.</p>
       ) : (
+        <>
         <table className="w-full text-left">
           <thead>
             <tr className="border-b border-line text-xs text-muted">
@@ -143,7 +146,7 @@ function WorkTypes({ d }: { d: ResourceDetail }) {
             </tr>
           </thead>
           <tbody>
-            {d.work_types.map((w) => (
+            {pageRows.map((w) => (
               <tr key={w.step} className="border-b border-line-soft">
                 <td className={cx(cell, "font-medium text-ink")}>
                   {w.step}
@@ -178,6 +181,8 @@ function WorkTypes({ d }: { d: ResourceDetail }) {
             )}
           </tbody>
         </table>
+        <TablePager {...pager} />
+        </>
       )}
     </section>
   );

@@ -11,6 +11,7 @@ import { formatDayTime, formatSlip } from "@/utils/format";
 import { Chip, ComponentChip, DataIncompleteChip } from "./chips";
 import { isIncomplete, onPath } from "./model";
 import { StepIcon } from "./stepIcons";
+import { tablePagination } from "@/components/ui/pagination";
 
 const CHIP_ORDER: ComponentOrCarried[] = ["carried_over", "late_assignment", "late_start", "overrun", "other"];
 
@@ -157,7 +158,7 @@ export function StepsTable({ turn, highlighted, pendingStep, saveError, onEdit, 
         rowKey="step"
         columns={columns}
         dataSource={turn.steps}
-        pagination={false}
+        pagination={tablePagination()}
         rowClassName={(s) => cx(highlighted === s.step && "[&>td]:!bg-primary-100/50")}
         expandable={{
           rowExpandable: (s) => (s.attempts?.length ?? 0) > 1,
