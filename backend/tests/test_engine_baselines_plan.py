@@ -75,19 +75,19 @@ def test_baseline_never_uses_a_turn_that_finished_after_the_move_out():
     future = [turn("f1", "P1", 2, at(100), {"Inspection": (0.1, 0.2, 50.0), "Final QA": (0.1, 0.2, 50.0)})]  # absurdly slow, finishes later
     idx = BaselineIndex(store(past + future), {"P1": CAL}, SHARES)
     b = idx.lookup("P1", 2, "Inspection", before=at(90), plan_steps=["Inspection", "Final QA"])
-    assert b.n == MIN_N + 1 and b.p50_duration == pytest.approx(1.0, abs=0.01) and b.level == "property_band"
+    assert b.n == MIN_N + 1 and b.p50_duration == pytest.approx(1.0, abs=0.01) and b.level == "property_bedroom_band"
     later = idx.lookup("P1", 2, "Inspection", before=at(400), plan_steps=["Inspection", "Final QA"])
     assert later.n == MIN_N + 2  # the slow turn counts only once it is history
 
 
-def test_scope_falls_back_from_property_band_to_property_to_portfolio_to_rule():
+def test_scope_falls_back_from_property_bedroom_band_to_property_to_portfolio_to_rule():
     two_bed = [turn(f"a{i}", "P1", 2, at(i), STEPS_1) for i in range(MIN_N)]
     one_bed = [turn(f"b{i}", "P1", 1, at(20 + i), STEPS_1) for i in range(3)]
     other_prop = [turn(f"c{i}", "P2", 2, at(40 + i), STEPS_1) for i in range(MIN_N)]
     cals = {"P1": CAL, "P2": CAL}
     idx = BaselineIndex(store(two_bed + one_bed + other_prop), cals, SHARES)
     plan = ["Inspection", "Final QA"]
-    assert idx.lookup("P1", 2, "Inspection", at(300), plan).level == "property_band"   # 15 two-bedroom turns at P1
+    assert idx.lookup("P1", 2, "Inspection", at(300), plan).level == "property_bedroom_band"   # 15 two-bedroom turns at P1
     assert idx.lookup("P1", 1, "Inspection", at(300), plan).level == "property"        # only 3 one-bedroom turns: use the whole property
     assert idx.lookup("P3", 2, "Inspection", at(300), plan).level == "portfolio"       # P3 has no history: use everyone
     assert idx.lookup("P1", 2, "Inspection", at(5), plan).level == "rule"              # almost no history yet: reference shares

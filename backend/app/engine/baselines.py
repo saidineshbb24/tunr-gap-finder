@@ -34,7 +34,7 @@ class Baseline:
     p50_duration: float
     p80_duration: float
     n: int
-    level: str  # property_band | property | portfolio | rule
+    level: str  # property_bedroom_band | property | portfolio | rule
 
 
 def step_lags(step: Step, cal: WorkingCalendar) -> tuple[float, float, float] | None:
@@ -99,7 +99,7 @@ class BaselineIndex:
 
     def lookup(self, prop: str, bedrooms: int, step: str, before: datetime, plan_steps: list[str]) -> Baseline:
         """The baseline for `step` of a turn that moved out at `before`, using only turns ready before that moment."""
-        for level, key in (("property_band", ("pb", prop, bedroom_band(bedrooms), step)), ("property", ("p", prop, step)),
+        for level, key in (("property_bedroom_band", ("pb", prop, bedroom_band(bedrooms), step)), ("property", ("p", prop, step)),
                            ("portfolio", ("all", step))):
             ser = self.series.get(key)
             if ser is None:

@@ -30,7 +30,7 @@ def step(name, ready, assigned, start, finish):
                 resource_name=f"{name} crew", resource_type="internal")
 
 
-def plan_step(name, planned_ready, p50, level="property_band"):
+def plan_step(name, planned_ready, p50, level="property_bedroom_band"):
     """`p50` = (assignment lag, start lag, duration) in working days; the planned finish is the chain's."""
     a, s, d = p50
     return PlanStep(name, inst(planned_ready), inst(planned_ready + a + s + d), Baseline(name, a, s, d, d, 50, level))
@@ -39,7 +39,7 @@ def plan_step(name, planned_ready, p50, level="property_band"):
 def make(steps: list[Step], plan_steps: list[PlanStep], allowance_wd: float = 0.0):
     turn = Turn("t", "P1", 1, "U", "N", 2, BASE, {s.name: s for s in steps})
     end = plan_steps[-1].planned_finish
-    plan = TurnPlan("t", tuple(plan_steps), Allowance(1.0, 20, "property_band", allowance_wd), CAL.add_work(end, allowance_wd))
+    plan = TurnPlan("t", tuple(plan_steps), Allowance(1.0, 20, "property_bedroom_band", allowance_wd), CAL.add_work(end, allowance_wd))
     return breakdown_turn(turn, plan, CAL), turn, plan
 
 

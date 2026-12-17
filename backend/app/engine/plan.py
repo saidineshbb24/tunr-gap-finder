@@ -39,7 +39,7 @@ class PlanStep:
 class Allowance:
     factor: float          # P67 of past (actual length / chain length), never below 1
     n: int                 # how many past turns it comes from
-    level: str             # property_band | property | none
+    level: str             # property_bedroom_band | property | none
     working_days: float    # (factor - 1) x this turn's chain length
 
 
@@ -122,7 +122,7 @@ def build_plans(store: TurnStore, baselines: BaselineIndex, calendars: dict[str,
         t, cal = store.by_id[tid], calendars[store.by_id[tid].property_code]
         chain_wd = cal.wdelta(t.move_out, plan.chain_end)
         allowance = Allowance(1.0, 0, "none", 0.0)
-        for level, ser in (("property_band", pb_s.get((t.property_code, bedroom_band(t.bedrooms)))), ("property", pr_s.get(t.property_code))):
+        for level, ser in (("property_bedroom_band", pb_s.get((t.property_code, bedroom_band(t.bedrooms)))), ("property", pr_s.get(t.property_code))):
             if ser is None:
                 continue
             factor, n = ser.p67(t.move_out)  # only turns ready before this move-out

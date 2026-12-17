@@ -38,8 +38,8 @@ def plan_of(*specs, allowance_wd=0.0):
     """specs: (name, planned_ready, (assign, start, duration) P50s). The chain's planned finish is ready + the P50s."""
     ps = []
     for name, pr, (a, s, d) in specs:
-        ps.append(PlanStep(name, inst(pr), inst(pr + a + s + d), Baseline(name, a, s, d, d, 50, "property_band")))
-    return TurnPlan("t", tuple(ps), Allowance(1.0, 20, "property_band", allowance_wd), CAL.add_work(ps[-1].planned_finish, allowance_wd))
+        ps.append(PlanStep(name, inst(pr), inst(pr + a + s + d), Baseline(name, a, s, d, d, 50, "property_bedroom_band")))
+    return TurnPlan("t", tuple(ps), Allowance(1.0, 20, "property_bedroom_band", allowance_wd), CAL.add_work(ps[-1].planned_finish, allowance_wd))
 
 
 def turn_of(*steps):

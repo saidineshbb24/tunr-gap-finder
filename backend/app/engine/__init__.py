@@ -1,6 +1,6 @@
 """Derivation engine (decision D15): derive(sources, overrides, as_of) -> TurnModel.
-Built: sources.py (reader seam), step_map.py, working_time.py, turns.py, baselines.py, plan.py, breakdown.py, prediction.py, rollup.py, loader.py.
-Still to build: the turn list and detail queries (filters, sort, paging, the action table), overrides (D26), then the API.
+Built: sources.py (reader seam), step_map.py, working_time.py, turns.py, baselines.py, plan.py, breakdown.py, prediction.py, rollup.py, loader.py,
+queries.py (turn list, turn detail, action table, the manager's plan), overrides.py, errors.py. Still to build: the API.
 Must never read ground_truth. Pure: no clock reads, no HTTP.
 
 Departures from TRD 1.0. They are written into the TRD as 1.1 and decisions D37 to D43 (Proposed, awaiting a teammate's approval); delete each
@@ -39,7 +39,8 @@ Rollups (rollup.py), where the TRD leaves a choice:
     numbers never fires. The ratio of 1.5 and the minimum of 5 turns are D28.
   * Resource insights use resource-owned days only (D23), so the Summit Floors problem (late assignment, rejected offers) shows in the
     scorecard's manager-owned column and offer acceptance, not as an insight card. A manager-owned insight kind is a possible addition.
-  * Offer acceptance (ticket 11 cites D33, which is not in the repo) is 1 - (rejected or expired offers / all offers) per resource.
+  * Offer acceptance (D33, D44) is the rate only: 1 - (rejected or expired offers / all offers) per resource. There is no days to accept, because
+    the source data does not record when an offer is accepted.
   * Days lost against a median is large and mostly real (counting only losses of a full day or more barely changes it), because step times
     are right-skewed: use it to compare, never as an absolute (D17).
   * Late share is seasonal on this data: about 58% in the slow second half of 2024 and 11% in the fast first half of 2026, so the default

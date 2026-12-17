@@ -162,6 +162,7 @@ def test_offer_acceptance_counts_rejected_and_expired_offers():
     offers = pd.DataFrame({"resource_id": ["v"] * 4, "property_code": [P] * 4, "move_out_date": [date(2026, 6, 1)] * 4, "bad": [False, False, True, False]})
     row = index(jobs=[job("v", "Vendor", "external")] * 2, offers=offers).resources(P, F)[0]
     assert row["offers"] == 4 and row["offers_rejected_or_expired"] == 1 and row["offer_acceptance_pct"] == 0.75
+    assert row["offer_reject_or_expire_pct"] == 0.25 and "p50_days_to_accept" not in row           # the agreed field stays; no days to accept (D44)
 
 
 def test_resource_insight_uses_resource_owned_days_only():

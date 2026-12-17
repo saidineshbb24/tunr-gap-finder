@@ -11,6 +11,7 @@ from app.api.v1 import api_router
 from app.core.config import get_settings
 from app.core.logging import get_logger, setup_logging
 from app.engine.loader import load_model
+from app.engine.errors import OverrideStoreError
 from app.engine.sources import SourceError
 from app.schemas.envelope import fail
 
@@ -23,8 +24,8 @@ async def lifespan(app: FastAPI):
     """Load and derive once. A failure is logged and reported by /health; it is never reported as success."""
     app.state.model, app.state.load_error = None, None
     try:
-        app.state.model = load_model(settings.data_dir, settings.step_map_file, data_date=settings.data_date)
-    except (SourceError, OSError, ValueError, KeyError) as e:
+        app.state.model = load_model(settings.data_dir, settings.step_map_file, data_date=settings.data_date, overrides_file=settings.overrides_file)
+    except (SourceError, OverrideStoreError, OSError, ValueError, KeyError) as e:
         app.state.load_error = f"{type(e).__name__}: {e}"
         log.exception("[Engine] could not load the model")
     yield

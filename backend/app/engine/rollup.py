@@ -261,6 +261,7 @@ class RollupIndex:
                          "avg_late_start": _r(ls), "avg_overrun": _r(ov), "avg_own_days": _r(ls + ov),
                          "avg_manager_owned_days": _r(m([j.late_assignment for j in js])),   # late assignment: not charged to the resource (D23)
                          "offers": o[0], "offers_rejected_or_expired": o[1],
+                         "offer_reject_or_expire_pct": _r(o[1] / o[0]) if o[0] else None,   # the agreed field (D33); no days to accept (D44)
                          "offer_acceptance_pct": _r(1 - o[1] / o[0]) if o[0] else None})
         return sorted(rows, key=lambda r: -r["avg_own_days"])
 
