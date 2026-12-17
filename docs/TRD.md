@@ -2,8 +2,8 @@
 
 | | |
 |---|---|
-| Version | 0.1 (first shared draft, for grilling) |
-| Status | Draft. Decisions D7 to D17 are `Proposed` in `docs/decisions.md`. Becomes 1.0 when agreed at kick-off (see README, "Versioning the TRD") |
+| Version | 0.3 (review fixes applied, for grilling) |
+| Status | Draft. Applies the two reviews of 0.1 and 0.2 (see §22). Decisions D7 to D29 are `Proposed` in `docs/decisions.md`. Becomes 1.0 when agreed (see README, "Versioning the TRD") |
 | Date | 2026-12-17 |
 | Build window | Thu 17 Dec 10:00 to Fri 18 Dec 10:00. Demo Fri 10:30 |
 | Sources | Hackathon One Pager (Turn Gap Finder section); Turn KPI report (COM KPI and Occupancy KPI, Sep-25 to Nov-26); `GLOSSARY.md`; `CLAUDE.md`; `docs/decisions.md`; `docs/cause-catalogue.md`; `docs/data-generator-prompt.md`; csp-be at commit `58070af` (2026-11-13); csp-fe at commit `d0fb059a` (2026-11-10) |
@@ -37,6 +37,7 @@
 19. Open questions for grilling
 20. Unverifiable items
 21. Change log
+22. Review items and where they landed
 
 ---
 
@@ -49,14 +50,16 @@ Listed first so the grilling attacks them first.
 | A2 | Move-in ready = Final QA passes | `[ONE-PAGER]` key terms | If Final QA rows are missing in real data (R4), move-in ready = the last finished trade step |
 | A3 | Rent per vacant day is $60 | `[ONE-PAGER]` assumption, not in the KPI report | Money figures scale linearly; it is one setting |
 | A4 | One property proves the core; two are generated so properties can be compared | `[ONE-PAGER]` initial scope; `[TEAM]` generator default | None |
-| A5 | Step order: Inspection, Repairs, Paint, Flooring, Cleaning, Final QA, with Repairs and Paint allowed to overlap | `[TEAM]` generator prompt | Predecessor rules in §8 change; the formula does not |
+| A5 | Steps run in sequence: Inspection, Repairs, Paint, Flooring, Cleaning, Final QA. Each step waits for the previous step present in the turn. Overlapping steps are Vision | `[TEAM]` review E1 | Predecessor rules in §8 change; the formula does not |
 | A6 | Everything shown is derived from timestamps; nothing is entered by hand except overrides | `[TEAM D2]` | None |
+| A7 | Days are **working days**: the property's operating hours and holidays, one standard day length per property. Late or not is judged by **calendar date** | `[TEAM]` review E8, F7, F8 | If managers count calendar days, change one helper; the rules stay |
+| A8 | The data date (`as_of`) is fixed to the end of the generated data, 16 Dec 2026 17:00 local, and shown on every screen | `[TEAM]` review E3 | Numbers would drift between rehearsal and demo |
 
 ## 1. Problem, users and demo story
 - **Problem** `[ONE-PAGER]`: each step is assigned and tracked on its own, so days are lost between steps and nobody sees it until the home is already late.
 - **Users** `[ONE-PAGER]`: property and maintenance managers who assign and chase turn work; regional leads who compare neighborhoods and properties.
 - **What we add** `[TEAM D1]`: for every late or at-risk turn, a **days-lost breakdown** of each step into **carried over**, **late assignment**, **late start** and **overrun**. The parts add up to the **gap** exactly, and carried-over days are traced to their **root step**.
-- **Demo story**: Buckley's dashboard shows Lakeside behind. One turn has slipped 6 days. 4 of those days are Summit Floors' flooring overrun. The other 2 come from the inspection: half a day to assign it and a day and a half to start it. The resource scorecard confirms the pattern, and the money view prices it.
+- **Demo story**: Buckley's dashboard shows Lakeside behind. One turn (move-out Thu 19 Nov) was planned to be move-in ready on Fri 11 Dec and is now predicted for Fri 18 Dec: 5.0 working days late. 3.0 of those days are Summit Floors' flooring overrun. The other 2.0 come from the inspection: half a day to assign it and a day and a half to start it. The resource scorecard confirms the pattern, and the money view prices it. (Verified by script, §8.3.)
 
 ## 2. Language
 `GLOSSARY.md` is the single source of terms. Two choices the team should know:
@@ -164,7 +167,7 @@ flowchart LR
 ```python
 derive(sources: SourceTables, overrides: list[Override], as_of: datetime) -> TurnModel
 
-TurnModel.turns(filter: TurnFilter) -> list[TurnSummary]       # filter: property, neighborhood, status, late_only, at_risk_only, step, resource, date range
+TurnModel.turns(filter: TurnFilter) -> list[TurnSummary]       # filter: property, neighborhood, status (late, at_risk, on_track, completed), open_only, step, resource, move-out date range
 TurnModel.turn(turn_id: str) -> TurnDetail                      # steps, attempts, breakdown, root steps, predictions
 TurnModel.rollup(level: str, key: str, period: DateRange) -> Rollup   # level: portfolio | property | neighborhood
 TurnModel.resources(filter: ResourceFilter) -> list[ResourceScore]
@@ -173,7 +176,7 @@ TurnModel.baselines() -> list[Baseline]                         # for transparen
 
 | Part of the interface | Statement |
 |---|---|
-| Invariant 1 | For every step attempt: carried over + late assignment + late start + overrun + other = gap, and other = 0 unless an override applies |
+| Invariant 1 | For every step attempt: carried over + late assignment + late start + overrun + other = gap, and other = 0 always, because overrides never change the original plan (D26) |
 | Invariant 2 | Baselines for a turn use only turns that became move-in ready before that turn's move-out. No future data |
 | Invariant 3 | The same `sources`, `overrides` and `as_of` give the same `TurnModel` (pure; no clock reads inside) |
 | Error modes | A step with a missing timestamp is marked `incomplete` and kept out of baselines; an unmapped work type becomes Repairs and is counted; an unknown `turn_id` raises `TurnNotFound`. Nothing is silently dropped: each turn carries a `data_issues` list |
@@ -249,13 +252,41 @@ C23 (missed parallel work) and C26 (seasonal volume) stay as context, not compon
 
 ## 8. Days-lost breakdown rules and scenarios `[TEAM D1, D6]`
 
-### 8.1 Timestamps and lags per step attempt
-- `ready`: the latest finish among predecessors; move-out at 08:00 local time for Inspection.
-- `assigned`: `com_schedules.scheduled_at`.
-- `start`: `actual_start`.
-- `finish`: `actual_end`.
+### 8.1 Working time, steps and the moments that count
+**Working time (A7, D18).**
+- Lags and durations are measured in **working days**: working hours between two moments, using the property's operating hours and holidays, divided by the property's **standard working day**. The standard day is the property's most common weekday length, one number per property (F8).
+- Working time adds up exactly (time from a to c = a to b plus b to c), so the breakdown still sums to the gap.
+- **Display only:** a moment outside working hours is shown on the earlier working edge for finishes (Fri 17:00) and the later edge for ready and start times (Mon 08:00). The maths uses the real instants (F9).
+- **Late or not** is judged by calendar date (F7, D12): a turn is late when its actual or predicted move-in ready **date** is after its planned move-in ready **date**. Slip is still shown in working days.
+- Steps whose recorded work falls entirely outside operating hours have zero working duration. They are kept on the turn but left out of baselines and resource scores (F17).
 
-Lags, in calendar days:
+**Which step waits for which (E1, D22).** Each step waits for the previous step **present in the turn**, in the order Inspection, Repairs, Paint, Flooring, Cleaning, Final QA. No overlap in Core. Inspection waits for move-out (08:00 local on the move-out date).
+
+**Which steps are in the plan (F2, D20).**
+- Inspection, Cleaning and Final QA are always in the plan, even before their work orders exist.
+- Repairs, Paint and Flooring are in the plan when the turn has a work order or line item mapped to them.
+- A step that was cancelled stays in the plan until the next step starts, so the planned move-in ready date does not jump when work is cancelled and replaced.
+
+**One breakdown per step (E4, F1, D20).** A step can have several appointments (line items, retries, replacements). Only open or completed ones count; cancelled, rejected and expired rows are ignored for the breakdown (E5) and used only for history.
+| Moment | Rule |
+|---|---|
+| `ready` | Latest finish of the previous step present in the turn; move-out for Inspection |
+| `assigned` | If the step has started: the assignment (`com_schedules.scheduled_at`, C7) behind the **first start**. If not started: the latest assignment that is not closed. A pending vendor offer counts and the step shows "Offer pending" (F3) |
+| `start` | First `actual_start` |
+| `finish` | The step is finished when its last appointment that is not closed is Completed. `finish` = the last `actual_end` |
+| Attempts | Retries and replacements are detail rows under the step, not separate breakdowns |
+
+**Failed Final QA (E6, F4, D21).** Applied **before** step mapping:
+- A Final QA appointment marked Cannot Complete is a **fail**, even if no retry is booked yet.
+- Any work order or line item **created** after a failed Final QA started (by `created_at` timestamp, not `created_date`, which has no time) is rework under **Final QA**, whatever its `work_type`.
+- Move-in ready = the last Final QA appointment that is Completed.
+
+**Open steps and the data date (E2, E3, F12).**
+- `as_of` is fixed (A8). Nothing is ever predicted earlier than `as_of`.
+- A step that is ready but not assigned shows late assignment **so far**: working time from `ready` to `as_of`, minus P50. A step assigned but not started shows late start so far the same way.
+- Predicted start = the latest of `as_of`, the scheduled start (when one is booked) and the P50 chain. Predicted finish = predicted start + P50 duration, never earlier than `as_of`.
+
+Lags, in working days:
 - `assign_lag = max(0, assigned - ready)`
 - `start_lag = start - max(assigned, ready)`
 - `duration = finish - start`
@@ -263,8 +294,8 @@ Lags, in calendar days:
 ### 8.2 Planned finish and components
 `P50x` is the baseline from §9 for similar homes.
 ```
-planned_ready    = planned finish of the predecessor (move-out for Inspection)
-planned_finish   = planned_ready + P50assign + P50start + P50duration   (or the override)
+planned_ready    = planned finish of the previous step in the plan (move-out for Inspection)
+planned_finish   = planned_ready + P50assign + P50start + P50duration   (original plan, never changed by an override)
 
 carried_over     = ready - planned_ready
 late_assignment  = assign_lag - P50assign
@@ -273,15 +304,16 @@ overrun          = duration   - P50duration
 gap              = finish - planned_finish
 other            = gap - (carried_over + late_assignment + late_start + overrun)
 ```
-- **Exact sum.** `ready + assign_lag = max(assigned, ready)`, so `finish = ready + assign_lag + start_lag + duration` always holds and `other = 0`. Out-of-order timestamps show up as a negative late start; they do not break the sum. `other` is non-zero only under an override, and is then labelled "Plan changed by override". Verified on 100,000 random steps.
+- **Exact sum.** `ready + assign_lag = max(assigned, ready)`, so `finish = ready + assign_lag + start_lag + duration` always holds and `other = 0`. Out-of-order timestamps show up as a negative late start; they do not break the sum. Because overrides never change the original plan (§9), `other` is always 0. Verified by script on 100,000 random steps in calendar time and 3,000 in working time (largest difference under 0.001 days, rounding only).
 - **Recovered days** are negative components, shown in the recovered colour (§11.6).
 - **Primary cause** = the largest positive of late assignment, late start and overrun. If none is positive: "On time", or "Carried over only" when carried over > 0.
-- **Root step.** A step's carried-over days equal the gap of the predecessor that set its ready time. Expanding that gap back towards Inspection gives each upstream critical-path step's own contribution. The UI lists them ("2 of Cleaning's 3 days started in Paint"); the root step is the largest.
-- **Slip** = the Final QA gap. Along the critical path, each day is counted once, at the step where it was lost.
-- **Optional splits (D11, Proposed):** late start into scheduling (`scheduled_start - max(assigned, ready)`) and start (`start - scheduled_start`); separate non-working days, rework and idle handoff. Until then those days sit inside the four core components, and the sum stays exact.
+- **Root step (C2, F21).** A step's carried-over days equal the gap of the step before it. Expanding that gap back towards Inspection gives each earlier step's own contribution. The UI lists them ("2.0 of Flooring's 5.0 days started at Inspection"). The **root step** is the step with the **largest** own contribution; the earliest step wins a tie.
+- **Slip** = the Final QA gap. Each day is counted once, at the step where it was lost.
+- **What the generator's extra delay types count as (C6):** scheduling, start, idle and waiting-for-access time count as late start; rework and waiting for material count as overrun. Non-working time is already excluded by working days.
+- **Optional splits (D11, Proposed):** late start into scheduling (`scheduled_start - max(assigned, ready)`) and start (`start - scheduled_start`); separate rework and idle handoff. Until then those days sit inside the four core components, and the sum stays exact.
 
-### 8.3 Worked example (verified)
-P50s for Cleaning on a 2-bedroom: assignment 0.5, start 1.0, duration 1.0.
+### 8.3 Worked examples (verified)
+**Example 1: one step.** P50s for Cleaning on a 2-bedroom: assignment 0.5, start 1.0, duration 1.0 (working days).
 
 | Item | Value |
 |---|---|
@@ -296,35 +328,60 @@ P50s for Cleaning on a 2-bedroom: assignment 0.5, start 1.0, duration 1.0.
 
 Variant: finishing 1 day faster (duration 0) gives overrun -1.0 (recovered), finish day 14.5, gap 2.0 = 2 + 0 + 1 - 1.
 
+**Example 2: a retry (F1).** Ready day 10. Resource A is assigned at 10.5, starts at 11 and cannot complete at 12. Resource B is assigned at 14, starts at 15 and finishes at 16. P50s 0.5, 1, 1. Using the assignment behind the first start: late assignment 0.0, late start -0.5, overrun +4.0, gap 3.5. (Using B's assignment would give +3.5, -4.0, +4.0: it also sums to 3.5, which is why the sum check alone cannot catch this mistake.)
+
+**Example 3: the demo turn (F18, C3).** Buckley, Lakeside, 3 bedrooms. Operating hours Mon to Fri 08:00 to 17:00; holidays 26 Nov and 25 Dec. Data date 16 Dec 17:00. P50s (assign, start, duration): Inspection 0.5, 0.5, 0.5; Repairs, Paint, Flooring 0.5, 1, 2; Cleaning 0.5, 1, 1; Final QA 0.5, 0.5, 0.5.
+
+| Step | Planned finish | Actual or predicted finish | Carried over | Late assignment | Late start | Overrun | Gap |
+|---|---|---|---|---|---|---|---|
+| Inspection | Fri 20 Nov 12:30 | Tue 24 Nov 12:30 | 0.0 | +0.5 | +1.5 | 0.0 | 2.0 |
+| Repairs | Wed 25 Nov 17:00 | Mon 30 Nov 17:00 | 2.0 | 0.0 | 0.0 | 0.0 | 2.0 |
+| Paint | Wed 2 Dec 12:30 | Fri 4 Dec 12:30 | 2.0 | 0.0 | 0.0 | 0.0 | 2.0 |
+| Flooring (Summit Floors) | Mon 7 Dec 17:00 | Mon 14 Dec 17:00 | 2.0 | 0.0 | 0.0 | +3.0 | 5.0 |
+| Cleaning (in progress) | Thu 10 Dec 12:30 | *Thu 17 Dec 12:30* | 5.0 | 0.0 | 0.0 | 0.0 | 5.0 |
+| Final QA (not started) | Fri 11 Dec 17:00 | *Fri 18 Dec 17:00* | 5.0 | 0.0 | 0.0 | 0.0 | 5.0 |
+
+Slip 5.0 = 0.5 + 1.5 + 3.0. Planned move-in ready Fri 11 Dec has passed, so this is a **late** turn (not at risk). Root step: Flooring (3.0); Inspection contributed 2.0. Inspection's 0.5 late assignment is manager-owned (§11.5).
+
 ### 8.4 Domain scenarios (each becomes an engine test)
 | # | Scenario | Rule |
 |---|---|---|
-| S-1 | Repairs and Paint overlap | Ready time for the next step is the later of the two finishes. The other branch is off the critical path: its components show on the turn, marked "off critical path", but not in the slip |
-| S-2 | Cannot Complete, then a retry | One step, attempt 2. Duration runs from the first start to the final finish, so rework shows as overrun until the rework split exists |
-| S-3 | Manager overrides Paint's planned finish mid-turn | Downstream planned finishes re-chain from the override. Paint's `other` shows the change, labelled "Plan changed by override" |
-| S-4 | No Flooring in this turn | Cleaning's predecessor is Paint; the planned chain skips Flooring |
-| S-5 | Work order added after Final QA passed | Not part of the turn's slip. Counted as a quality escape (C30) when move-in data exists |
+| S-1 | Repairs and Paint both present | They run in sequence (E1). Paint waits for Repairs. Overlap is Vision |
+| S-2 | Cannot Complete, then a retry | One breakdown for the step: the assignment behind the first start, the first start, the last finish (Example 2). Attempts are detail rows |
+| S-3 | Manager overrides Paint's planned finish mid-turn | The original plan, slip and late status do not change. The override plan is shown beside it (§9) |
+| S-4 | No Flooring in this turn | Cleaning waits for Paint; the plan skips Flooring |
+| S-5 | Work order created after Final QA **passed** | Not part of the turn's slip. Counted as a quality escape (C30) when move-in data exists |
 | S-6 | A step finishes faster than usual | Negative component (recovered days); can cancel carried-over days |
-| S-7 | Assigned before the step's ready time | Late assignment is 0, not negative; the wait shows in late start |
+| S-7 | Assigned before the step's ready time (C1, F6) | `assign_lag` is 0, so late assignment = -P50assign: recovered days for being early. Waiting after that shows in late start. The formula stands |
 | S-8 | Start logged before assignment | Late start is negative and the step is flagged "Check timestamps"; the sum still holds |
-| S-9 | Turn in progress, planned move-in ready already passed | Late turn (not at risk); slip so far = now minus planned move-in ready, using predicted finishes |
+| S-9 | Turn in progress, planned move-in ready date already passed | Late turn (not at risk). Slip so far uses predicted finishes, never earlier than `as_of` |
 | S-10 | Two turns on one unit in the same year | Separate turns: the move-out date is part of the turn key |
+| S-11 | Flooring cancelled Monday, replaced Wednesday (F2) | Flooring stays in the plan, so the planned move-in ready date does not move |
+| S-12 | Final QA fails at 10:00; a repair is created at 14:00 the same day (F4) | The repair is Final QA rework (created after the fail, by `created_at`), not Repairs |
+| S-13 | Final QA is Cannot Complete with no retry booked (F4) | It is a fail; the turn stays in progress |
+| S-14 | A job is booked to start on day 17, but the P50 chain says day 11 (F12) | Predicted start = day 17 |
+| S-15 | Vendor offer still pending (F3) | The step shows "Offer pending"; late assignment so far keeps counting and is manager-owned |
+| S-16 | Planned Fri 12:00, ready Mon 11:00 (F7) | 0.89 working days, but Monday is a later calendar date: the turn is late |
 
 ## 9. Planned finish and predicted move-in ready
-- **Baselines** `[TEAM]`: P50 of each lag over turns that became move-in ready before this turn's move-out. Use the first scope with n ≥ 15:
-  1. property, neighborhood and bedroom band
-  2. property and bedroom band
-  3. property
-  4. portfolio
-  Bedroom bands: 0 to 1, 2, 3+. Each step records `estimate_level`.
+- **Baselines (C5, F19, D25)** `[TEAM]`: P50 of each lag over turns that became move-in ready before this turn's move-out. Use the first scope with n ≥ 15:
+  1. property and bedroom band
+  2. property
+  3. portfolio
+
+  The neighborhood is **not** a baseline scope, so Lakeside is not judged mostly against Lakeside. Bedroom bands: 0 to 1, 2, 3+. Each step records `estimate_level`.
 - **Thin history:** if even the portfolio has n < 15, use the generator's reference step shares applied to the property's median turn length, with `estimate_level = rule`.
-- **Override:** `{turn_id, step, planned_finish, reason, set_at}`. Downstream steps re-chain from it (S-3).
+- **Overrides (E7, F14, D26):**
+  - Stored as `{turn_id, step, planned_finish, reason, set_at}`; the latest per step wins, earlier ones are kept for history.
+  - **The original plan never changes.** Slip, gap, the breakdown and late status always use the original plan. The override is shown beside it as "Manager's plan".
+  - The manager's plan chains forward from the **later** of the override and that step's actual or predicted finish.
+  - Dates before `as_of` are rejected (400), as are overrides on a finished step (409).
 - **Predicted move-in ready** (Core, simple):
   - Finished steps use their actual finish.
-  - The current step uses `max(as_of, start + P50duration)`.
-  - Remaining steps chain their P50s.
+  - Started steps finish at `max(as_of, start + P50duration)`.
+  - Steps not started: predicted start = latest of `as_of`, scheduled start (if booked) and the P50 chain (F12).
   - O6 replaces this with ML.
-- **Backtest** (Core): median |planned move-in ready − actual| over completed turns, per property. Target ≤ 3 days `[PRACTICE]`.
+- **Backtest** (Core): median |planned move-in ready − actual|, in working days, over completed turns, per property. Target ≤ 3 days `[PRACTICE]`.
 
 ## 10. API
 Mirrors csp-be's envelope and pagination. Base path `/api/v1`. **The contract is frozen at kick-off** so the frontend and backend build in parallel. Every endpoint is one call into `TurnModel` plus filtering and paging.
@@ -333,38 +390,93 @@ Mirrors csp-be's envelope and pagination. Base path `/api/v1`. **The contract is
 |---|---|---|
 | `GET /health` | | |
 | `GET /properties` | `rollup("property", ...)` per visible property | |
-| `GET /properties/{code}/summary` | `rollup("property")` and `rollup("neighborhood")` | `from`, `to`, `step` |
-| `GET /properties/{code}/turns` | `turns(filter)` | `status`, `neighborhood`, `late_only`, `at_risk_only`, `component`, `step`, `resource_id`, `sort`, `page`, `size` |
+| `GET /properties/{code}/summary` | `rollup("property")`, `rollup("neighborhood")` and insight rules | common filters |
+| `GET /properties/{code}/turns` | `turns(filter)` | common filters, `status` (several values), `open_only`, `component`, `resource_id`, `sort`, `page`, `size` |
 | `GET /turns/{turn_id}` | `turn(id)` | |
 | `PUT /turns/{turn_id}/steps/{step}/planned-finish` | stores an override, re-derives | body `{planned_finish, reason}` |
 | `DELETE /turns/{turn_id}/steps/{step}/planned-finish` | removes it, re-derives | |
-| `GET /properties/{code}/resources` | `resources(filter)` | `step`, `resource_type`, `from`, `to` |
+| `GET /properties/{code}/resources` | `resources(filter)` | common filters, `resource_type` |
 | `GET /properties/{code}/money` (O1) | `rollup` plus rent setting | `rent_per_day` |
 | `POST /turns/{turn_id}/explain` (O4a) | explainer on `turn(id)` | |
 | `POST /assistant/ask` (O4b) | model with five tools mapped to `turns`, `turn`, `rollup`, `resources`, `baselines` | body `{question, conversation_id?}`; returns `{answer, numbers_used[], links[], tool_calls[]}` |
 
-**Turn detail (abridged)**
+**Common filters (A3, A4, F23).** Every list and rollup endpoint accepts the same filters:
+| Param | Values | Default |
+|---|---|---|
+| `from`, `to` | ISO dates, applied to the turn's **move-out date** | last 365 days to `as_of` |
+| `neighborhood` | one or more names | all |
+| `step` | one or more steps | all |
+| `status` | one or more of `late`, `at_risk`, `on_track`, `completed` | all |
+| `sort` | `slip_desc` (default), `move_out_desc`, `predicted_asc` | |
+
+Every response's `data` carries `as_of`, so the screen can show "Data as of 16 Dec 2026".
+
+**`GET /properties`**
 ```json
-{
-  "success": true, "message": "OK", "timestamp": "2026-12-18T10:31:02Z",
-  "path": "/api/v1/turns/T-BUCK01-0412", "request_id": "a1b2c3d4",
-  "data": {
-    "turn_id": "T-BUCK01-0412", "property_code": "BUCK01", "neighborhood_name": "Lakeside",
-    "unit_code": "LK-214", "bedrooms": 3, "move_out_date": "2026-12-02",
-    "planned_move_in_ready": "2026-12-19", "predicted_move_in_ready": "2026-12-25",
-    "slip_days": 6.0, "is_late": false, "is_at_risk": true, "status": "in_progress",
-    "slip_by_component": {"late_assignment": 0.5, "late_start": 1.5, "overrun": 4.0, "other": 0.0},
-    "data_issues": [],
-    "steps": [
-      {"step": "Flooring", "attempt": 1, "resource_name": "Summit Floors", "resource_type": "external",
-       "planned_finish": "2026-12-12T17:00:00-07:00", "actual_finish": "2026-12-16T17:00:00-07:00",
-       "gap_days": 4.0, "estimate_level": "neighborhood", "on_critical_path": true,
-       "components": {"carried_over": 0.0, "late_assignment": 0.0, "late_start": 0.0, "overrun": 4.0, "other": 0.0},
-       "primary_cause": "overrun", "root_step": null, "label": "Flooring ran 4 days over"}
-    ]
-  }
-}
+{"data": {"as_of": "2026-12-16T17:00:00-07:00", "properties": [
+  {"property_code": "BUCK01", "name": "Buckley", "units": 353, "turns_in_range": 142,
+   "in_progress": 14, "late": 9, "at_risk": 4, "late_pct": 0.31, "avg_slip_days": 2.8,
+   "days_lost_per_100_units": 19.5, "top_component": "overrun"}]}}
 ```
+
+**`GET /properties/{code}/summary`** (insight cards included, A2)
+```json
+{"data": {"as_of": "2026-12-16T17:00:00-07:00", "filters": {"from": "2025-12-16", "to": "2026-12-16", "basis": "move_out_date"},
+  "tiles": {"in_progress": 14, "late": 9, "late_pct": 0.31, "at_risk": 4, "avg_slip_days": 2.8, "avg_slip_prev_range": 2.2, "n_completed": 128},
+  "days_lost_by_component": [{"component": "overrun", "days": 41.0}, {"component": "late_start", "days": 19.0}, {"component": "late_assignment", "days": 9.0}],
+  "late_per_week": [{"week": "2026-11-30", "late": 3}],
+  "neighborhoods": [{"name": "Lakeside", "in_progress": 5, "late_pct": 0.52, "at_risk": 2, "avg_slip_days": 4.1, "days_lost": 27.5, "top_component": "overrun"}],
+  "insights": [{"id": "ins-1", "kind": "neighborhood_component", "text": "Flooring overruns cost Lakeside 2.1x more days per turn than other neighborhoods", "value": 2.1, "link": "/properties/BUCK01/turns?neighborhood=Lakeside&component=overrun&step=Flooring"}]}}
+```
+
+**`GET /properties/{code}/turns`**
+```json
+{"data": {"as_of": "2026-12-16T17:00:00-07:00", "turns": [
+  {"turn_id": "T-BUCK01-0412", "unit_code": "LK-214", "neighborhood_name": "Lakeside", "move_out_date": "2026-11-19",
+   "planned_move_in_ready": "2026-12-11", "predicted_move_in_ready": "2026-12-18", "slip_days": 5.0,
+   "status": "late", "open_step": "Cleaning", "open_step_label": null, "primary_cause": "overrun", "root_step": "Flooring"}]},
+ "pagination": {"page": 1, "size": 20, "total": 13, "total_pages": 1, "has_next": false, "has_previous": false}}
+```
+`open_step_label` is one of `null`, `"Offer pending"`, `"Ready, not assigned"` (F5).
+
+**`GET /turns/{turn_id}`** (every field the S3 timeline needs, A5)
+```json
+{"data": {"as_of": "2026-12-16T17:00:00-07:00",
+  "turn_id": "T-BUCK01-0412", "property_code": "BUCK01", "neighborhood_name": "Lakeside", "unit_code": "LK-214", "bedrooms": 3,
+  "move_out_date": "2026-11-19", "planned_move_in_ready": "2026-12-11", "predicted_move_in_ready": "2026-12-18",
+  "managers_plan_move_in_ready": null, "slip_days": 5.0, "status": "late",
+  "slip_by_component": {"late_assignment": 0.5, "late_start": 1.5, "overrun": 3.0, "other": 0.0},
+  "root_step": "Flooring", "contributions": [{"step": "Flooring", "days": 3.0}, {"step": "Inspection", "days": 2.0}],
+  "data_issues": [],
+  "steps": [
+    {"step": "Flooring", "state": "completed", "in_plan": true, "resource_name": "Summit Floors", "resource_type": "external",
+     "ready": "2026-12-04T12:30:00-07:00", "assigned": "2026-12-04T17:00:00-07:00", "scheduled_start": "2026-12-07T17:00:00-07:00",
+     "start": "2026-12-07T17:00:00-07:00", "finish": "2026-12-14T17:00:00-07:00", "predicted_finish": null,
+     "planned_ready": "2026-12-02T12:30:00-07:00", "planned_finish": "2026-12-07T17:00:00-07:00", "override_planned_finish": null,
+     "gap_days": 5.0, "estimate_level": "property_bedroom_band",
+     "components": {"carried_over": 2.0, "late_assignment": 0.0, "late_start": 0.0, "overrun": 3.0, "other": 0.0},
+     "primary_cause": "overrun", "label": "Flooring ran 3.0 days over",
+     "attempts": [{"resource_name": "Summit Floors", "status": "Completed", "assigned": "2026-12-04T17:00:00-07:00", "start": "2026-12-07T17:00:00-07:00", "finish": "2026-12-14T17:00:00-07:00"}]},
+    {"step": "Cleaning", "state": "in_progress", "in_plan": true, "resource_name": "SparkleCo Cleaning", "resource_type": "external",
+     "start": "2026-12-16T12:30:00-07:00", "finish": null, "predicted_finish": "2026-12-17T12:30:00-07:00",
+     "planned_finish": "2026-12-10T12:30:00-07:00", "gap_days": 5.0,
+     "components": {"carried_over": 5.0, "late_assignment": 0.0, "late_start": 0.0, "overrun": 0.0, "other": 0.0},
+     "primary_cause": null, "label": "Carried over only"}]}}
+```
+(Only two steps shown; the real response lists every step in the plan. Times use the property's offset.)
+
+**`GET /properties/{code}/resources`**
+```json
+{"data": {"as_of": "2026-12-16T17:00:00-07:00", "resources": [
+  {"resource_id": "V02", "resource_name": "Summit Floors", "resource_type": "external", "step": "Flooring", "jobs": 31,
+   "p50_assign_to_start": 3.2, "p50_start_to_finish": 3.6, "peer_p50_start_to_finish": 2.0,
+   "on_time_pct": 0.42, "avg_late_start": 0.4, "avg_overrun": 1.6, "avg_manager_owned_days": 1.1}]}}
+```
+
+**`PUT /turns/{turn_id}/steps/{step}/planned-finish`**
+Request `{"planned_finish": "2026-12-21T17:00:00-07:00", "reason": "Vendor confirmed new date"}`. Response: the turn detail above with `override_planned_finish` and `managers_plan_move_in_ready` set. Slip and status do not change (§9).
+
+**`GET /properties/{code}/money`** (O1): `{"data": {"as_of": "...", "rent_per_day": 60, "late_slip_days": 46.0, "money_at_risk": 2760, "turns_per_year": 142, "value_of_one_day_per_year": 8520}}`
 
 **Errors** (csp-be shape):
 - 400 bad params or override body
@@ -390,19 +502,20 @@ Property dashboard (S1) ──► Neighborhood view (S2) ──► Turn detail (
 An "Ask" button (O4b) sits in the top bar on every screen and opens the assistant in a side panel.
 - **Top filter bar**, one row, present on S1, S2, S4 and S5:
   - property switcher
-  - date range (default: last 90 days by move-out; presets 30, 90, 365 days)
+  - date range on **move-out date** (default: last 365 days to the data date; presets 90, 180, 365 days). Every widget uses this one basis and says so in its subtitle (F23)
   - neighborhood (multi-select)
   - step (multi-select)
 - Filters live in the URL, so a view can be shared, and they survive drill-down and back.
 - A breadcrumb shows the path (Buckley › Lakeside › LK-214).
+- "Data as of 16 Dec 2026" shows in the top bar on every screen (A8).
 
 ### 11.2 S1 Property dashboard
 ```
 ┌──────────────────────────────────────────────────────────────────────┐
-│ Filters: [Buckley ▾] [Last 90 days ▾] [Neighborhood ▾] [Step ▾]        │
+│ Filters: [Buckley ▾] [Last 365 days ▾] [Neighborhood ▾] [Step ▾]       │
 ├──────────────────────────────────────────────────────────────────────┤
-│ Insights: ① Flooring overruns cost Lakeside 41 days, 2.1x other areas │
-│           ② Summit Floors: 3.2 days assignment-to-start vs 1.0 P50     │
+│ Insights: ① Flooring overruns cost Lakeside 2.1x more days per turn   │
+│           ② Summit Floors: flooring takes 3.6 days vs 2.0 for peers    │
 ├─────────────┬─────────────┬──────────────┬───────────────────────────┤
 │ In progress │ Late turns  │ At-risk turns│ Average slip              │
 │     14      │  9 (31%)    │      4       │ 2.8 days  ▲0.6 vs prior   │
@@ -417,39 +530,39 @@ An "Ask" button (O4b) sits in the top bar on every screen and opens the assistan
 ```
 | Widget | Question it answers | Definition | Form | Interaction | States |
 |---|---|---|---|---|---|
-| Insight cards (Core) | What should I look at first? | 2 to 4 sentences produced by fixed rules from `rollup` and `resources`: the component, neighborhood or resource whose days lost exceed 1.5x the property median, each with its number and a link. No AI | Text cards: icon, one sentence, link | Click: the filtered view behind the insight | Hidden when nothing exceeds the threshold |
+| Insight cards (Core) | What should I look at first? | Rule (F25): for each component and step, compare each neighborhood's (or resource's) **days lost per turn** with the **median of its peers** (the other neighborhoods, or the other resources on the same step and bedroom band) in the same property and date range. Fire when it is at least **1.5x** that median and has at least **5 turns**. Show the top 3 by ratio. No AI | Text cards: icon, one sentence, link | Click: the filtered view behind the insight | Hidden when no rule fires |
 | In progress | How much is in flight? | count of turns with status in progress | Stat tile | Click: turn list filtered to in progress | Loading, empty ("0") |
-| Late turns | How many missed plan? | count and % of turns that are **late** (glossary), in range | Stat tile with % | Click: list filtered `late_only` | Loading |
-| At-risk turns | What will miss plan next? | count of **at-risk** turns now | Stat tile | Click: list filtered `at_risk_only` | Loading |
-| Average slip | Is it getting better? | mean slip of turns that became move-in ready in range; delta vs the previous equal range | Stat tile, value + delta | Hover: n turns | Loading; "Not enough data" if n < 5 |
-| Days lost by component | Where do days go? | Σ positive own components by component across turns in range; carried over excluded so days are not counted twice | Ranked horizontal bars, one hue (brand blue), largest first | Click a bar: turn list filtered by that component as primary cause | Empty: "No days lost in this range" |
-| Late turns per week | Trend | count of late turns by week of planned move-in ready | Line, one series, crosshair tooltip | Hover: week, count | Empty |
-| Turn table | Which turns need action? | late and at-risk turns: unit, neighborhood, move-out, planned vs predicted move-in ready, slip, primary cause, root step | antd Table, sortable, paginated (page size 20) | Row click: S3 | Empty, loading, error |
+| Late turns | How many missed plan? | count and % of turns that are **late** (by calendar date, A7), in range | Stat tile with % | Click: list filtered `status=late` | Loading |
+| At-risk turns | What will miss plan next? | count of **at-risk** turns as of the data date | Stat tile | Click: list filtered `status=at_risk` | Loading |
+| Average slip | Is it getting better? | mean slip (working days) of completed turns whose move-out is in range; delta vs the previous equal range | Stat tile, value + delta | Hover: n turns | Loading; "Not enough data" if n < 5 |
+| Days lost by component | Where do days go? | **Days lost (one rule everywhere, F23):** sum of **positive** own components (late assignment, late start, overrun) across turns in range. Carried over is excluded so a day is not counted twice; recovered days appear only on the waterfall | Ranked horizontal bars, one hue (brand blue), largest first | Click a bar: turn list filtered by that component as primary cause | Empty: "No days lost in this range" |
+| Late turns per week | Trend | count of late turns by week of **move-out** | Line, one series, crosshair tooltip | Hover: week, count | Empty |
+| Action table | Which turns need action? | **Open turns only (F5):** in-progress turns that are late or at risk, plus turns with a step that is ready but not assigned for longer than its P50 assignment lag ("Ready, not assigned") or with an offer pending. Finished turns are reached through the Late tile, not this table. Columns: unit, neighborhood, move-out, planned vs predicted move-in ready, slip, open step and its label, primary cause, root step | antd Table, sortable, paginated (page size 20) | Row click: S3 | Empty, loading, error |
 
 ### 11.3 S2 Neighborhood view
 | Widget | Definition | Form | Interaction |
 |---|---|---|---|
 | Neighborhood table | per neighborhood: turns in progress, late %, at risk, average slip, top component, days lost | antd Table with a thin meter bar in the late % column | Row click: turn table filtered to that neighborhood |
-| Days lost by neighborhood | Σ own components per neighborhood | Ranked horizontal bars, one hue; worst neighborhood emphasised, others grey | Click: filter |
-| Days-lost calendar (Core) | Σ own components per neighborhood per week | Heatmap: rows = neighborhoods, columns = weeks, one sequential blue ramp (light = few days, dark = many), value in the tooltip, "View as table" toggle | Click a cell: turns of that neighborhood and week |
+| Days lost by neighborhood | Days lost (same rule as S1) per neighborhood, and per turn | Ranked horizontal bars, one hue; worst neighborhood emphasised, others grey | Click: filter |
+| Days-lost calendar (Optional, moved by F26) | Days lost per neighborhood per week of move-out | Heatmap: rows = neighborhoods, columns = weeks, one sequential blue ramp (light = few days, dark = many), value in the tooltip, "View as table" toggle | Click a cell: turns of that neighborhood and week |
 
 ### 11.4 S3 Turn detail
 ```
 ┌────────────────────────────────────────────────────────────────────┐
-│ LK-214 · Lakeside · 3 bed · Move-out 2 Dec                          │
-│ Planned move-in ready 19 Dec   Predicted 25 Dec   ⚠ At risk, +6.0 days│
+│ LK-214 · Lakeside · 3 bed · Move-out 19 Nov · Data as of 16 Dec     │
+│ Planned move-in ready 11 Dec  Predicted 18 Dec  ⚠ Late, +5.0 days   │
 ├────────────────────────────────────────────────────────────────────┤
 │ Step timeline: planned (outline) vs actual (filled), per step row  │
 │ Inspection  ▭▭  ██▌                                                 │
 │ Flooring        ▭▭▭▭  ████████                                      │
 │ ...                                                                │
 ├────────────────────────────────────────────────────────────────────┤
-│ Where the 6.0 days went (waterfall)                                │
-│ Late assignment (Insp) ▌0.5                                        │
+│ Where the 5.0 working days went (waterfall)                        │
+│ Late assignment (Insp) ▌0.5   (manager-owned)                      │
 │ Late start (Insp)       █1.5                                       │
-│ Overrun (Flooring)        ████ 4.0                                 │
-│ Total slip ════════ 6.0                                            │
-│ Root step: Flooring (Summit Floors) caused 4.0 of 6.0 days          │
+│ Overrun (Flooring)        ███ 3.0                                  │
+│ Total slip ════════ 5.0                                            │
+│ Root step: Flooring (Summit Floors) caused 3.0 of 5.0 days          │
 ├────────────────────────────────────────────────────────────────────┤
 │ Steps table: planned, actual, gap, components, primary cause,      │
 │ override [Edit]                                                    │
@@ -462,13 +575,13 @@ An "Ask" button (O4b) sits in the top bar on every screen and opens the assistan
 | Step timeline | planned window (planned ready to planned finish) vs actual (start to finish) per step attempt | Horizontal bars: planned as outline, actual as fill, on one time axis | Hover: exact times, resource | Missing timestamp: hatched bar + "Data incomplete" |
 | Waterfall | each critical-path own component in time order, then the total = slip | Waterfall bars on one axis: days lost in the loss colour, recovered days in the recovered colour; components named on the axis, values labelled at bar ends | Hover: step, resource, baseline used; click: highlights that step's row | Turn on plan: "No days lost" message instead of the chart |
 | Root step callout | the upstream step with the largest contribution | One line of text | Resource name links to S4 | Hidden when slip ≤ 0 |
-| Steps table | per attempt: planned, actual, gap, the four components, primary cause, estimate level, override | antd Table | [Edit] opens the override form (date + reason, required); save re-derives and refreshes | 409 message on a finished step |
+| Steps table | one row per step (attempts as expandable detail rows, F1): planned, actual or predicted, gap, the four components, primary cause, estimate level, manager's plan | antd Table | [Edit] opens the override form (date + reason, required); the screen updates at once and rolls back with the error if the save fails | 400 for a date before the data date; 409 on a finished step |
 
 ### 11.5 S4 Resource scorecard and S5 Money view
 | Widget | Definition | Form | Interaction |
 |---|---|---|---|
-| Scorecard table | per resource and step: jobs, P50 assignment-to-start, P50 start-to-finish, on-time % (gap ≤ 0), average own days lost | antd Table, sortable; worst values in bold, not colour alone | Filter by step and type; row click: turn list filtered by resource |
-| Own days lost by resource | average own components per resource for the selected step | Ranked horizontal bars, one hue; the selected resource emphasised | Click: same as the row |
+| Scorecard table | per resource and step: jobs, P50 assignment-to-start, P50 start-to-finish, **peer P50** (other resources on the same step and bedroom band, F11), on-time %, average **late start and overrun** (the resource-owned days, F24). Late assignment and pending-offer days are shown in a separate "Manager-owned days" column and do not count against the resource. Rework after a failed Final QA is left out of the Final QA resource's score (F15). Labels are neutral ("Longest start lag"), never "worst" | antd Table, sortable; largest values in bold, not colour alone | Filter by step and type; row click: turn list filtered by resource |
+| Own days lost by resource | average late start + overrun per resource for the selected step, with the peer P50 as a reference line | Ranked horizontal bars, one hue; the selected resource emphasised | Click: same as the row |
 | Money now (O1) | Σ slip days of late turns in range × rent per day | Hero figure | Rent per day editable (default $60, A3) |
 | Value of one day | turns per year × rent per day | Stat tile per property | |
 
@@ -485,7 +598,7 @@ An "Ask" button (O4b) sits in the top bar on every screen and opens the assistan
 - **Marks:** thin bars with a 2 px gap between bars, a single y-axis (no dual axes), values labelled selectively (totals and the largest bar), and a recessive grid.
 - **Text** stays in text colours, never in series colours.
 - **Hover:** a tooltip on every bar and point; hit targets are larger than the marks.
-- **Every chart has a "View as table" toggle**, for accessibility and for checking numbers on stage.
+- **The waterfall has a "View as table" toggle** (Core). Toggles on other charts are Optional (F26).
 - **Dark mode is out of scope for the demo.**
 
 ### 11.7 States (all screens)
@@ -498,7 +611,7 @@ An "Ask" button (O4b) sits in the top bar on every screen and opens the assistan
 | Predicted | Italic dates with a "Predicted" label |
 
 ## 12. Optional scope O1 to O10
-Build in this order, only after Core works end to end `[TEAM]`. Insight cards (S1) and the days-lost calendar (S2) are Core, not optional.
+Build in this order, only after Core is done (§18) `[TEAM]`. Insight cards (S1) are Core. The days-lost calendar (S2) and "View as table" on charts other than the waterfall are Optional (F26).
 
 | ID | Feature | Design | Size | Depends on | Cut line |
 |---|---|---|---|---|---|
@@ -560,6 +673,7 @@ Build in this order, only after Core works end to end `[TEAM]`. Insight cards (S
 - Generator spec: `docs/data-generator-prompt.md`. Tier 1 (source tables and ground truth) comes first, so the engine can run on real generated data early `[TEAM D2, D3]`.
 - **Ground truth:** one row per (turn, step, component) with days, using the same attribution rules as §8, plus a hidden target move-in ready per turn. The engine never reads it.
 - **Calibration:** per property from `property_calibration.csv`, kept outside the repo `[TEAM D3]`. Volume peaks June to July; cycles are slowest August to November.
+- **Generator must match the engine (review "other docs"):** steps in sequence, durations in working days, assignment at `scheduled_at`, a closed time and a reason on every cancelled, rejected or expired row (F16), failed Final QA written as Cannot Complete with rework created by `created_at` after it (F4), planted delays recorded as the four core components (C6), Summit Floors at about 40% of Buckley's flooring (C5), and `work_type` values read from `backend/config/step_map.json` so the two cannot drift (C4, F22).
 
 | Accuracy metric | Target |
 |---|---|
@@ -616,7 +730,9 @@ If a target is missed, the report shows by how much, and the demo states the rea
 | R8 | Time zones (Denver, Chicago) | Store UTC, compute in property local time, days = elapsed hours / 24 |
 | R9 | Unmapped work types | Repairs plus a `data_issues` entry (D8) |
 | R10 | Optional work blocks the core demo | Core frozen before optional work starts; optional features behind flags |
-| R11 | Generator late | Frontend and backend start on a hand-made 20-turn fixture matching §10 |
+| R11 | Generator late | Frontend and backend start on a hand-made 20-turn fixture matching §10; the demo turn (§8.3 Example 3) is one of them |
+| R12 | Small samples in a short range (90 days gives about 12 Buckley flooring jobs, about 3 in Lakeside) | Default range 365 days; insights need at least 5 turns |
+| R13 | Weekend hides lateness (F7) | Late is judged by calendar date, not working days |
 
 ## 17. Vision
 | Cause | Data source that unlocks it | What managers would see |
@@ -641,14 +757,16 @@ If a target is missed, the report shows by how much, and the demo states the rea
 | Assistant (if O4 is reached) | Five tool definitions mirroring the engine interface; the 15-question test set |
 | Generator | Emits `manager_property`; optionally `service_appointments_history` (D7); feeds the §13 metric table |
 
-Cut line: Core (including insight cards and the days-lost calendar) first; optional order O1 to O10.
+**Core done** means: the generator's Tier 1 data loads; the engine passes the §8.3 examples and §8.4 scenarios; S1 (tiles, insight cards, days lost by component, action table) and S3 (timeline, waterfall with its table toggle, steps table) run on generated data; the sum check is 100%; and the §13 accuracy table is produced. Everything else is Optional.
+
+Cut line: Core first; optional order O1 to O10, then the days-lost calendar and extra table toggles (F26).
 
 ## 19. Open questions for grilling
 | # | Question | Recommended answer |
 |---|---|---|
 | Q1 | Start the turn at move-out rather than notice? | Yes; say so on the vision slide (A1) |
 | Q2 | Late start as one component, or split now? | One component in core (D11) |
-| Q3 | Late at 1 day past plan, or a % of planned length? | 1 day (D12) |
+| Q3 | Late at 1 day past plan, or a % of planned length? | **Settled:** late when the move-in ready calendar date is after the planned date (A7, D12) |
 | Q4 | In-memory pandas, or Postgres? | In memory (D9) |
 | Q5 | Use status history (C06, C10) in the demo? | Not in core (D7) |
 | Q6 | recharts or @ant-design/charts? | recharts |
@@ -657,12 +775,16 @@ Cut line: Core (including insight cards and the days-lost calendar) first; optio
 | Q9 | Bedroom bands 0 to 1, 2, 3+? | Yes, matches the generator's unit mix |
 | Q10 | Rent per day: assumption or sourced? | Assumption, editable on screen |
 | Q11 | Should "days lost by component" exclude carried over? | Yes, otherwise the same day is counted at several steps |
-| Q12 | Default date range 90 days by move-out? | Yes; 90 days shows a trend without old noise |
+| Q12 | Default date range? | **Settled:** 365 days by move-out; 90 days is too thin for the planted stories (R12) |
 | Q13 | Should the assistant generate queries or call the engine? | Call the engine (D16): numbers match the screens and cannot be invented |
 | Q14 | Compare properties by totals or rates? | Rates per 100 units and per turn (D17) |
-| Q15 | Are insight cards and the calendar worth core time? | Yes: both are small, rule-based, and give the demo its first 30 seconds |
+| Q15 | Are insight cards and the calendar worth core time? | **Settled:** insight cards stay Core; the calendar moves to Optional (F26) |
+| Q16 | Can a manager's override change whether a turn is late? | No. Late and slip use the original plan; the override shows beside it (D26) |
+| Q17 | Who owns the days while a vendor's offer is pending? | The manager: counted as late assignment, shown as "Offer pending", not on the vendor's score (F3, F24) |
+| Q18 | Do managers count calendar or working days? | Working days for the breakdown, calendar date for late (A7). Confirm with the client after the hackathon |
+| Q19 | Is ranking named technicians acceptable? | Rank by metric with neutral labels ("Longest start lag"), never "worst". Demo names are synthetic |
 
-**Top five to start with:** Q3, Q11, Q2, Q4, Q8.
+**Top five to start with:** Q2, Q4, Q8, Q11, Q17.
 
 ## 20. Unverifiable items
 | ID | Could not verify | What would resolve it |
@@ -682,3 +804,45 @@ Version rules are in the README, "Versioning the TRD".
 | Version | Date | Change | Decisions |
 |---|---|---|---|
 | 0.1 | 2026-12-17 | First shared draft | D1 to D17 |
+| 0.2 | 2026-12-17 | Engine-rule revision shared outside the repo, after the first review | |
+| 0.3 | 2026-12-17 | Applies both reviews: working time, step and attempt rules, failed Final QA, open steps and the data date, overrides keep the original plan, baselines from property level, root step = largest, one days-lost rule and date basis, scorecard on resource-owned days, testable insight rule, full Core API examples, demo turn recomputed, Core done defined. See §22 | D12, D18 to D29 |
+
+## 22. Review items and where they landed
+Two reviews: of 0.1 (E, A, C items) and of 0.2 (F items). Status: **Applied** in this version, **Pending** (needs the 0.2 text or a team call).
+
+| Item | Topic | Where | Status |
+|---|---|---|---|
+| E1 | Which step waits for which | A5, §8.1, S-1 | Applied |
+| E2 | Unfinished steps | §8.1, §9 | Applied |
+| E3 | Value of `as_of` | A8, §8.1, §10, §11.1 | Applied |
+| E4, F1 | Several appointments per step; retries | §8.1, §8.3 Example 2, S-2, §11.4 | Applied |
+| E5 | Cancelled, rejected, rescheduled work | §8.1 | Applied |
+| E6, F4 | Failed Final QA | §8.1, S-12, S-13 | Applied |
+| E7, F14 | Override limits and chaining | §9, S-3, §10 | Applied |
+| E8, F7, F8, F9, F17 | Working time, weekends, standard day, display, zero-duration steps | A7, §8.1, S-16, R13 | Applied |
+| A1, F20 | Full response shapes | §10 (all Core endpoints) | Applied |
+| A2 | Insights in an endpoint | §10 summary | Applied |
+| A3, A4 | Date filter, multi-value status | §10 common filters | Applied |
+| A5 | Turn detail fields for the timeline | §10 turn detail | Applied |
+| C1, F6 | S-7 wording | S-7 | Applied |
+| C2, F21 | Root step definition | §8.2, `GLOSSARY.md` | Applied |
+| C3, F18 | Demo turn arithmetic | §1, §8.3 Example 3, §10, §11.4 | Applied (verified by script) |
+| C4, F22 | Exact `work_type` values | §13, generator prompt | Applied |
+| C5, F19 | Baselines hide the stories | §9, generator prompt | Applied |
+| C6 | Generator delay types vs four components | §8.2, generator prompt | Applied |
+| C7 | `scheduled_at` vs `created_at` | §8.1, generator prompt | Applied |
+| F2 | Cancelled or not-yet-created steps move the plan | §8.1, S-11 | Applied |
+| F3 | Assigned and finished for open steps | §8.1, S-15 | Applied |
+| F5 | Action table fills with finished turns | §11.2 | Applied |
+| F11 | Resource compared mostly with itself | §11.5 (peer P50), §9 | Applied |
+| F12 | Predictions ignore booked dates | §8.1, §9, S-14 | Applied |
+| F15 | Rework counted against the Final QA resource | §11.5 | Applied |
+| F16 | Generator lacks closed time and reason | §13, generator prompt | Applied |
+| F23 | Days lost and date ranges differ across widgets | §10, §11.1, §11.2, §11.3 | Applied |
+| F24 | Scorecard includes late assignment | §11.5 | Applied |
+| F25 | Insight rule not testable | §11.2 | Applied |
+| F26 | Scope and "Core done" | §12, §18 | Applied (owners stay outside the repo) |
+| F10 | A flag cleared by assigning a slow vendor | 0.2 §8.6 (buffers and flags) | **Pending**: 0.2's buffer and flag rules are not in the repo yet. Recommended: a flag is never cleared by assignment |
+| F13 | Turn late with no step past its buffer | 0.2 §8.6 | **Pending**, same reason. Recommended: say so in the tooltip; late status still shows |
+| 0.2 sections 8.5 to 8.8, Q16, Q17 | Content of the 0.2 revision | | **Pending**: merge when the 0.2 text is added to the repo. Nothing in 0.3 removes them |
+| Team questions | Final say, freeze time, test-turn owner | Outside the repo (team plan) | Not in scope of this document |

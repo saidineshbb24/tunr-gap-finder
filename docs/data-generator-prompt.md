@@ -76,7 +76,7 @@ Named staff for Buckley (generate similar profiles elsewhere):
 - Internal: T01 Marcus Reed (fast, reliable), T02 Elena Ruiz (reliable), T03 Dan Whitfield (slow to pick up inspections, start lag 2 to 4 days), T04 Priya Nair, T05 Josh Carter, T06 Lena Fischer (average)
 - Vendors: V01 BrightPath Cleaning (cleaning overruns about 40%), V02 Summit Floors (flooring overruns about 50%, slow to accept offers, assignment lag 3 to 5 days), V03 ProCoat Painters (reliable), V04 ReadyHome Repairs (average), V05 SparkleCo Cleaning (reliable)
 
-Assignment: Flooring → V02 80% else technician; Cleaning → V01 or V05 50/50; Paint → V03 or technician; Repairs → technician or V04; Final QA → T01, T02, T04-type technicians. All names are synthetic.
+Assignment: Flooring → V02 about 40% (C5), the rest split between another flooring vendor and technicians; Cleaning → V01 or V05 50/50; Paint → V03 or technician; Repairs → technician or V04; Final QA → T01, T02, T04-type technicians. All names are synthetic.
 
 # TARGET SCHEMA (mirror names and types exactly; Postgres)
 - property(property_code PK, property_id, name, local_time_zone, property_type, allow_geofencing, created_at, updated_at)
@@ -94,11 +94,14 @@ All ids globally unique; every FK valid. Where the code survey of csp-be shows a
 
 # PER-TURN GENERATION
 1. Pick a unit not mid-turn and a move-out date from the seasonal volume. Create the Inspection work order, then Technician Work orders and line items for the other steps. Probabilities: Paint about 85%, Flooring about 35%, Repairs about 70% (1 to 4 line items); Inspection, Cleaning and QA always.
-2. Dependencies: a step cannot start before its predecessor ends, except limited overlap (Repairs alongside Paint prep). Cleaning follows Paint and Flooring. QA is last.
-3. Strictly ordered timestamps per step: `work_order.created_date` → `com_schedules.created_at` (assignment) → `scheduled_start` → `actual_start` → `actual_end`. 1 to 3 time sheet entries per appointment inside `actual_start` to `actual_end`; about 5% auto-clocked-out or bypassed.
+2. Dependencies (D22): steps run strictly in sequence. Each step starts only after the previous step present in the turn has finished. No overlap.
+3. Strictly ordered timestamps per step: `work_order.created_date` and `created_at` → `com_schedules.scheduled_at` (assignment, C7) → `scheduled_start` → `actual_start` → `actual_end`. 1 to 3 time sheet entries per appointment inside `actual_start` to `actual_end`; about 5% auto-clocked-out or bypassed.
 4. Durations: draw step durations in working days, then scale so the turn total matches the property mean × cycle-time index with a right-skewed spread. Reference shares of the total: Inspection 8%, Repairs 28%, Paint 20%, Flooring 20%, Cleaning 10%, QA 6%, lags 8%. **When a step is skipped, renormalise the remaining shares to 100%.** Add 1 working day for 3 to 4 bedrooms, subtract half a day for studios.
 5. Start lag on Inspection: heavy-tailed as in Calibration.
-6. QA rework: each QA fails with the calibrated probability. A fail creates a retry appointment 1 to 3 days later and follow-up work.
+6. QA rework (D21): each Final QA fails with the calibrated probability. Write a fail as Final QA status Cannot Complete. Follow-up work orders and line items are created after the fail, with a `created_at` timestamp later than the failed QA's `actual_start` (some on the same day), followed by a retry Final QA 1 to 3 working days later. Some fails have no retry booked yet at the data date.
+7a. Closed rows (F16): every cancelled, rejected or expired appointment or schedule gets a closed time (`updated_at`) and a reason (`technician_notes` or a `closed_reason` column).
+7b. Working time (D18): durations and lags are drawn in working days and placed on the property's operating hours and holidays.
+7c. Step mapping (C4): read `work_type` values from `backend/config/step_map.json` and use only those values, so the engine maps every row.
 7. Vacancy: move-in = QA pass + a lognormal leasing gap. Post-move-in work orders as in Calibration.
 
 # PLANTED DELAYS (multi-part; decision D1)
@@ -109,8 +112,8 @@ For every step, plant zero or more delay components and record each one in `grou
 - `overrun` (over 1.3× expected; flooring and cleaning most often; slow vendors; large units)
 - `rework` (Cannot Complete then retry; QA fail)
 - `idle_handoff` (previous step done, next not started)
-- `non_working_days` (weekends, holidays, outside hours)
 - `carried_over` (late only because the predecessor ran over)
+- **Mapping to the engine's four components (C6):** record every planted delay in `ground_truth` as one of `carried_over`, `late_assignment`, `late_start`, `overrun`. Scheduling, start, idle handoff and waiting for access count as `late_start`; rework and waiting for material count as `overrun`. Do not plant non-working days: working time already excludes them.
 - `wait_material` and `wait_access`: plant **only through observable traces** (a multi-day gap between time sheet entries, or Pending Vendor Action status), so the app has something to detect. About 3% of steps together.
 
 Delays are clustered, not uniform. Messiness: cancelled and Work Reassigned line items, rescheduled appointments, about 3% missing `actual_end` on old records, follow-up work orders, a few early finishes.
