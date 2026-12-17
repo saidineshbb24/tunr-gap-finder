@@ -54,6 +54,7 @@ function Tile({
   meta,
   onClick,
   title,
+  order,
 }: {
   label: string;
   value: ReactNode;
@@ -63,13 +64,16 @@ function Tile({
   meta: ReactNode;
   onClick?: () => void;
   title?: string;
+  /** Position in the row: tiles pop in 60 ms apart, starting with the KPI row (140 ms into the page's load sequence). */
+  order: number;
 }) {
   return (
     <button
       type="button"
       onClick={onClick}
       title={title}
-      className={cx("group flex min-w-0 flex-1 flex-col gap-3.5 rounded-3xl bg-surface py-5 pl-[22px] pr-5 text-left shadow-card tabular-nums transition-[transform,box-shadow] duration-200 ease-out focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary motion-reduce:transition-none", onClick ? "cursor-pointer hover:-translate-y-0.5 hover:shadow-pop" : "cursor-default")}
+      style={{ animationDelay: `${140 + order * 60}ms` }}
+      className={cx("group flex min-w-0 flex-1 flex-col gap-3.5 rounded-3xl bg-surface py-5 pl-[22px] pr-5 text-left shadow-card tabular-nums animate-pop motion-reduce:animate-none transition-[transform,box-shadow] duration-200 ease-out focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary motion-reduce:transition-none", onClick ? "cursor-pointer hover:-translate-y-0.5 hover:shadow-pop" : "cursor-default")}
     >
       <div className="flex w-full items-start">
         <div className="flex min-w-0 flex-1 flex-col gap-2">
@@ -112,6 +116,7 @@ export function KpiRow({
   return (
     <div className="grid w-full grid-cols-1 gap-4 sm:grid-cols-2 xl:flex xl:items-start">
       <Tile
+        order={0}
         label="Average slip"
         value={enoughForSlip ? <CountUp value={slipWords(tiles.avg_slip_days!).value} decimals={1} /> : "-"}
         unit={enoughForSlip ? slipWords(tiles.avg_slip_days!).unit : undefined}
@@ -130,6 +135,7 @@ export function KpiRow({
         }
       />
       <Tile
+        order={1}
         label="Late turns"
         value={<CountUp value={tiles.late} />}
         delta={late && <Delta {...late} />}
@@ -138,6 +144,7 @@ export function KpiRow({
         meta={<span>{tiles.late_pct == null ? "No turns in range" : `${formatPct(tiles.late_pct)} of turns in range`}</span>}
       />
       <Tile
+        order={2}
         label="At-risk turns"
         value={<CountUp value={tiles.at_risk} />}
         delta={risk && <Delta {...risk} />}
@@ -146,6 +153,7 @@ export function KpiRow({
         meta={<span>Predicted ≥ 1 day late</span>}
       />
       <Tile
+        order={3}
         label="In progress"
         value={<CountUp value={tiles.in_progress} />}
         delta={progress != null && <Delta tone="neutral" text={`${progress >= 0 ? "+" : "-"}${Math.abs(progress)}`} />}

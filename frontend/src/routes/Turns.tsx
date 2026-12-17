@@ -47,7 +47,7 @@ export default function Turns() {
   const neighborhoodNames = Array.from(new Set([...filters.neighborhoods, ...names]));
 
   return (
-    <>
+    <div className="stagger flex w-full flex-col gap-5">
       <PageHeader
         title="Turns"
         subtitle="Every turn in progress, with its status, why it slipped and the predicted move-in ready date."
@@ -66,6 +66,6 @@ export default function Turns() {
         resourceId={resourceId}
         onClearResource={() => setParam("resource_id", null)}
       />
-    </>
+    </div>
   );
 }

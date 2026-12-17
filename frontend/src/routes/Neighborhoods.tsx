@@ -71,7 +71,7 @@ export default function Neighborhoods() {
   );
 
   return (
-    <div className="flex w-full flex-col gap-5">
+    <div className="stagger flex w-full flex-col gap-5">
       <PageHeader
         title="Neighborhoods"
         subtitle={`Compare where days are lost across ${propertyName}. Rates are per 100 units, so bigger neighborhoods don't always look worst.`}
@@ -105,7 +105,7 @@ export default function Neighborhoods() {
               propertyUnits={data.property.units}
               propertyLatePct={data.property.late_pct}
             />
-            <div className="flex w-full min-w-0 flex-1 flex-col gap-4">
+            <div className="stagger flex w-full min-w-0 flex-1 flex-col gap-4">
               <NeighborhoodDetailCard
                 n={selected}
                 property={data.property}
