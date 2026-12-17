@@ -136,6 +136,8 @@ export function ActionTable({ filters, tab, onTab, counts, component, onClearCom
     {
       title: "Unit",
       key: "unit",
+      // Percent widths share any spare width across every column, so no single column soaks it up.
+      width: "19%",
       render: (_, t) => {
         const s = neighborhoodStyle(t.neighborhood_name);
         return (
@@ -154,19 +156,19 @@ export function ActionTable({ filters, tab, onTab, counts, component, onClearCom
         );
       },
     },
-    { title: "Status", dataIndex: "status", width: 120, render: (s: TurnStatus) => <StatusChip status={s} /> },
+    { title: "Status", dataIndex: "status", width: "11%", render: (s: TurnStatus) => <StatusChip status={s} /> },
     {
       title: "Why",
       key: "why",
-      width: 260,
+      width: "22%",
       render: (_, t) => <span className="text-[13px] font-semibold text-ink">{turnReason(t)}</span>,
     },
-    { title: "Steps done", key: "steps", width: 160, render: (_, t) => <StepsMeter done={t.steps_done} total={t.steps_total} /> },
-    { title: "Resources", key: "resources", width: 120, render: (_, t) => <ResourceStack resources={t.resources} /> },
+    { title: "Steps done", key: "steps", width: "14%", render: (_, t) => <StepsMeter done={t.steps_done} total={t.steps_total} /> },
+    { title: "Resources", key: "resources", width: "13%", render: (_, t) => <ResourceStack resources={t.resources} /> },
     {
       title: "Ready by",
       key: "ready",
-      width: 110,
+      width: "11%",
       // Every row is an open turn, so the date is always a prediction (never an actual finish).
       render: (_, t) => (
         <span className="flex flex-col gap-0.5 whitespace-nowrap" title={`Planned move-in ready ${formatDay(t.planned_move_in_ready)}`}>
@@ -178,13 +180,13 @@ export function ActionTable({ filters, tab, onTab, counts, component, onClearCom
     {
       title: "Slip",
       dataIndex: "slip_days",
-      width: 92,
+      width: "10%",
       sorter: (a, b) => a.slip_days - b.slip_days,
       render: (d: number) => <span className={cx("text-sm font-semibold", d > 0 ? "text-late" : "text-ink")}>{formatSlip(d)}</span>,
     },
     {
       key: "menu",
-      width: 40,
+      width: 48,
       render: (_, t) => (
         <span onClick={(e) => e.stopPropagation()}>
           <Dropdown
