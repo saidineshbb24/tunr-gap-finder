@@ -1,27 +1,21 @@
 // S4 Resource scorecard (TRD 11.5). Built from Figma frame "08 · Resource scorecard".
-import { Skeleton } from "antd";
 import { useCallback, useMemo, useState } from "react";
-import { useNavigate, useSearchParams } from "react-router-dom";
+import { useSearchParams } from "react-router-dom";
 import searchIcon from "@/assets/icons/search.svg";
 import { useResources } from "@/api/resource";
 import { PageHeader } from "@/components/layout/PageHeader";
-import { Card } from "@/components/ui/Card";
 import { Icon } from "@/components/ui/IconCircle";
 import { RangePicker } from "@/components/ui/RangePicker";
 import { SegmentedTabs } from "@/components/ui/SegmentedTabs";
 import { EmptyState, ErrorState } from "@/components/ui/States";
 import { useFilters } from "@/hooks/useFilters";
-import { STEPS, type Step } from "@/types/common.type";
 import type { ResourceType } from "@/types/resource.type";
-import { ownDaysPerJob, spotlights } from "./resources/scoring";
+import { ResourcePanel } from "./resources/ResourcePanel";
+import { ownDaysPerJob } from "./resources/scoring";
 import { ScorecardTable, type SortState } from "./resources/ScorecardTable";
-import { Spotlight } from "./resources/Spotlight";
-import { useTurnsLink } from "./resources/useTurnsLink";
 
-type StepTab = "all" | Step;
 type TypeTab = "all" | ResourceType;
 
-const STEP_OPTIONS: { key: StepTab; label: string }[] = [{ key: "all", label: "All steps" }, ...STEPS.map((s) => ({ key: s, label: s }))];
 const TYPE_OPTIONS: { key: TypeTab; label: string }[] = [
   { key: "all", label: "All" },
   { key: "internal", label: "Internal" },
@@ -31,25 +25,24 @@ const TYPE_OPTIONS: { key: TypeTab; label: string }[] = [
 export default function Resources() {
   const { filters, update } = useFilters();
   const [params, setParams] = useSearchParams();
-  const navigate = useNavigate();
-  const turnsLink = useTurnsLink();
   const [search, setSearch] = useState("");
   const [sort, setSort] = useState<SortState>({ key: "own_days", order: "descend" });
 
-  // The step tabs reuse the global step filter (?step=); one step or all of them.
-  const stepTab: StepTab = filters.steps.length === 1 ? filters.steps[0] : "all";
   const rawType = params.get("resource_type");
   const typeTab: TypeTab = rawType === "internal" || rawType === "external" ? rawType : "all";
-  const setType = (t: TypeTab) =>
+  // The open resource lives in the URL, so a panel can be shared and insight links (?resource_id=) open it directly.
+  const openId = params.get("resource_id");
+  const setParam = (key: string, value: string | null) =>
     setParams(
       (prev) => {
         const next = new URLSearchParams(prev);
-        if (t === "all") next.delete("resource_type");
-        else next.set("resource_type", t);
+        if (value) next.set(key, value);
+        else next.delete(key);
         return next;
       },
       { replace: true },
     );
+  const setType = (t: TypeTab) => setParam("resource_type", t === "all" ? null : t);
 
   const { data, error, isLoading, isFetching, refetch } = useResources(filters, typeTab === "all" ? null : typeTab);
   const all = useMemo(() => data?.resources ?? [], [data]);
@@ -60,15 +53,14 @@ export default function Resources() {
 
   const rows = useMemo(() => {
     const q = search.trim().toLowerCase();
-    const filtered = q ? all.filter((r) => r.resource_name.toLowerCase().includes(q) || r.step.toLowerCase().includes(q)) : all;
+    const filtered = q ? all.filter((r) => [r.resource_name, r.step, ...(r.work_types ?? []).map((w) => w.step)].some((v) => v.toLowerCase().includes(q))) : all;
     // Initial order before the table applies its own sort: own days lost, largest first.
     return [...filtered].sort((a, b) => (ownDaysPerJob(b) ?? -1) - (ownDaysPerJob(a) ?? -1));
   }, [all, search]);
-  const spots = useMemo(() => spotlights(all), [all]);
 
   const resetAll = () => {
     setSearch("");
-    update({ steps: [] });
+    update({ steps: [], neighborhoods: [] });
     setType("all");
   };
 
@@ -93,16 +85,15 @@ export default function Resources() {
       />
 
       <div className="flex flex-wrap items-center gap-2.5">
-        <SegmentedTabs
-          ariaLabel="Step"
-          tone="dark"
-          className="bg-surface! p-[5px]!"
-          options={STEP_OPTIONS}
-          value={stepTab}
-          onChange={(k) => update({ steps: k === "all" ? [] : [k] })}
-        />
-        <div className="flex-1" />
         <SegmentedTabs ariaLabel="Resource type" className="bg-[#e9ecf1]! dark:bg-[#1b1e2a]!" options={TYPE_OPTIONS} value={typeTab} onChange={setType} />
+        {/* Step and neighborhood filters have no control here, but they can arrive from another screen. Never filter silently. */}
+        {filters.steps.map((s) => (
+          <FilterTag key={s} label={`Step: ${s}`} onClear={() => update({ steps: filters.steps.filter((x) => x !== s) })} />
+        ))}
+        {filters.neighborhoods.map((n) => (
+          <FilterTag key={n} label={`Neighborhood: ${n}`} onClear={() => update({ neighborhoods: filters.neighborhoods.filter((x) => x !== n) })} />
+        ))}
+        <div className="flex-1" />
         <RangePicker look="calendar" />
       </div>
 
@@ -110,24 +101,6 @@ export default function Resources() {
         <ErrorState error={error} onRetry={() => refetch()} />
       ) : (
         <>
-          {isLoading ? (
-            <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-              {[0, 1].map((i) => (
-                <Card key={i} className="px-6 py-[22px]">
-                  <Skeleton avatar active paragraph={{ rows: 6 }} />
-                </Card>
-              ))}
-            </div>
-          ) : (
-            spots.length > 0 && (
-              <section aria-label="Longest start lag" className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-                {spots.map((r, i) => (
-                  <Spotlight key={`${r.resource_id}-${r.step}`} r={r} index={i} turnsHref={turnsLink(r.resource_id)} />
-                ))}
-              </section>
-            )
-          )}
-
           {error && data && <ErrorState error={error} onRetry={() => refetch()} />}
 
           <ScorecardTable
@@ -135,7 +108,7 @@ export default function Resources() {
             toneOf={toneOf}
             sort={sort}
             onSort={setSort}
-            onOpen={(r) => navigate(turnsLink(r.resource_id))}
+            onOpen={(r) => setParam("resource_id", r.resource_id)}
             loading={isLoading || (isFetching && !data)}
             empty={
               isLoading ? (
@@ -147,6 +120,18 @@ export default function Resources() {
           />
         </>
       )}
+      <ResourcePanel resourceId={openId} onClose={() => setParam("resource_id", null)} />
     </main>
+  );
+}
+
+function FilterTag({ label, onClear }: { label: string; onClear: () => void }) {
+  return (
+    <span className="inline-flex items-center gap-1.5 rounded-full bg-primary-100 py-1 pl-3 pr-1.5 text-xs font-semibold text-primary">
+      {label}
+      <button type="button" onClick={onClear} aria-label={`Clear ${label}`} className="cursor-pointer rounded-full px-1.5 hover:bg-primary-200">
+        ×
+      </button>
+    </span>
   );
 }

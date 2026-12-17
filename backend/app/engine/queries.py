@@ -9,11 +9,12 @@ from __future__ import annotations
 import math
 from dataclasses import dataclass, field
 from datetime import datetime
+from statistics import median
 
 from app.engine.breakdown import cause_threshold
-from app.engine.errors import InvalidOverride, OverrideConflict, StepNotFound, TurnNotFound
+from app.engine.errors import InvalidOverride, OverrideConflict, ResourceNotFound, StepNotFound, TurnNotFound
 from app.engine.overrides import Override
-from app.engine.rollup import Filters
+from app.engine.rollup import Filters, ResourceJob
 
 SORTS = ("slip_desc", "move_out_desc", "predicted_asc")
 OWN = ("late_assignment", "late_start", "overrun")
@@ -155,6 +156,66 @@ def action_table(model, prop: str, q: TurnQuery) -> dict:
     page_ids, meta = _page(ids, q.page, q.size)
     tabs = {"all": len(ids), "late": sum(1 for i in ids if model.forecasts[i].late), "at_risk": sum(1 for i in ids if model.forecasts[i].at_risk)}
     return {"turns": [_row(model, i) for i in page_ids], "pagination": meta, "tabs": tabs}
+
+
+# ------------------------------------------------------------------ one resource
+MIN_JOBS_FOR_VERDICT = 3   # fewer jobs of one kind say nothing about a person
+SLOWER_DAYS = 0.1          # about an hour of working time: anything less is noise
+SLOWER_SHARE = 0.1         # and at least 10% over the ideal time
+
+
+def _verdict(jobs: int, p50: float, ideal: float) -> str:
+    if jobs < MIN_JOBS_FOR_VERDICT:
+        return "too_few_jobs"
+    diff = p50 - ideal
+    if diff <= 0:
+        return "specialised"
+    return "slower" if diff >= SLOWER_DAYS and diff >= SLOWER_SHARE * ideal else "usual"
+
+
+def work_type_rows(jobs: list[ResourceJob]) -> list[dict]:
+    """Each step a resource did: jobs, how many finished on time, their usual time against the ideal time (what similar homes
+    usually take, TRD 9), and a verdict. The verdict compares work time only, so a late handoff never counts against them (D23)."""
+    by: dict[str, list[ResourceJob]] = {}
+    for j in jobs:
+        by.setdefault(j.step, []).append(j)
+    rows = []
+    for step, js in by.items():
+        p50, ideal, on_time = median(j.duration for j in js), median(j.ideal for j in js), sum(1 for j in js if j.on_time)
+        rows.append({"step": step, "jobs": len(js), "jobs_on_time": on_time, "on_time_pct": _r(on_time / len(js)),
+                     "p50_days": _r(p50), "ideal_days": _r(ideal), "diff_days": _r(p50 - ideal), "verdict": _verdict(len(js), p50, ideal)})
+    return sorted(rows, key=lambda r: (-r["jobs"], r["step"]))
+
+
+def resource_detail(model, prop: str, resource_id: str, f: Filters) -> dict:
+    """Everything the resource panel shows, in one call. Jobs are the scorecard's jobs; turns are the turn list's turns for this
+    resource. Working on a late turn is not the same as causing it, so `late_turns_root_step` counts the ones where the root step
+    was theirs."""
+    if resource_id not in model.resource_names:
+        raise ResourceNotFound(resource_id)
+    name, kind = model.resource_names[resource_id]
+    jobs = [j for j in model.rollup.scored_jobs(prop, f) if j.resource_id == resource_id]
+    on_time = sum(1 for j in jobs if j.on_time)
+    ids = select_ids(model, prop, TurnQuery(f, resource_id=resource_id))
+    turns = []
+    for tid in _sort(model, ids, "slip_desc"):
+        fc = model.forecasts[tid]
+        if not (fc.late or fc.at_risk):
+            continue
+        row, steps = _row(model, tid), model.turns.by_id[tid].steps
+        root = steps.get(row["root_step"]) if row["root_step"] else None
+        turns.append({**row, "is_open": fc.state == "in_progress", "resource_steps": [s.name for s in steps.values() if s.resource_id == resource_id],
+                      "root_step_is_theirs": bool(root and root.resource_id == resource_id)})
+    turns.sort(key=lambda r: not r["is_open"])  # open turns first: those can still be helped (stable, so largest slip stays first)
+    late = [r for r in turns if model.forecasts[r["turn_id"]].late]
+    p50, ideal = (median(j.duration for j in jobs), median(j.ideal for j in jobs)) if jobs else (None, None)
+    return {"resource": {"resource_id": resource_id, "resource_name": name, "resource_type": kind},
+            "working_day_hours": model.calendars[prop].standard_day,
+            "metrics": {"jobs_completed": len(jobs), "jobs_on_time": on_time, "on_time_pct": _r(on_time / len(jobs)) if jobs else None,
+                        "turns": len(ids), "late_turns": len(late), "late_turns_open": sum(1 for r in late if r["is_open"]),
+                        "late_turns_root_step": sum(1 for r in late if r["root_step_is_theirs"]), "at_risk_turns": len(turns) - len(late)},
+            "overall": {"p50_days": _r(p50), "ideal_days": _r(ideal), "diff_days": _r(p50 - ideal)} if jobs else None,
+            "work_types": work_type_rows(jobs), "turns": turns}
 
 
 # ------------------------------------------------------------------ the manager's plan (D26)

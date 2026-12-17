@@ -28,6 +28,7 @@ const LIVE_PATHS: RegExp[] = [
   /^\/properties\/[^/]+\/money$/, // S1 welcome banner (minimal O1 shape)
   /^\/turns\/[^/]+$/, // S3 turn detail: ids come from the live turn list, so the mock turns would never match them
   /^\/turns\/[^/]+\/steps\/[^/]+\/planned-finish$/, // S3 override set and remove
+  /^\/properties\/[^/]+\/resources(\/[^/]+)?$/, // S4 scorecard and one resource's detail
 ];
 
 export const isLivePath = (path: string) => LIVE_PATHS.some((re) => re.test(path.split("?")[0]));

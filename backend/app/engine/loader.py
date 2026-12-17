@@ -65,6 +65,9 @@ class EngineModel:
     def turn_detail(self, turn_id: str) -> dict:
         return queries.turn_detail(self, turn_id)
 
+    def resource_detail(self, prop: str, resource_id: str, filters) -> dict:
+        return queries.resource_detail(self, prop, resource_id, filters)
+
     def set_override(self, turn_id: str, step: str, planned_finish: datetime, reason: str, set_at: datetime) -> dict:
         """The latest override per step wins (D26). Raises TurnNotFound, StepNotFound, InvalidOverride or OverrideConflict; a failed save raises
         OverrideStoreError and changes nothing. The original plan, slip and status never change."""

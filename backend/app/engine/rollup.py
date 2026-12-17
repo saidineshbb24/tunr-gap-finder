@@ -10,6 +10,7 @@ only filters and sums them.
 """
 from __future__ import annotations
 
+from collections import Counter
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta
 from statistics import median
@@ -87,6 +88,12 @@ class ResourceJob:
     late_assignment: float
     on_time: bool
     rework_excluded: bool   # Final QA that failed and was retried: its time is rework, not the resource's score (F15)
+    neighborhood: str = ""
+
+    @property
+    def ideal(self) -> float:
+        """The usual time for this step in similar homes: the P50 duration this turn's plan was built on (TRD 9)."""
+        return self.duration - self.overrun
 
 
 def _week(d: date) -> date:
@@ -114,7 +121,7 @@ class RollupIndex:
                     self.jobs.setdefault(t.property_code, []).append(ResourceJob(
                         x.resource_id, x.resource_name or x.resource_id, x.resource_type or "internal", t.property_code, x.step,
                         bedroom_band(t.bedrooms), t.move_out.date(), x.assign_to_start, x.duration, x.late_start, x.overrun,
-                        x.late_assignment, x.gap <= EPS, x.step == "Final QA" and x.had_failed_attempt))
+                        x.late_assignment, x.gap <= EPS, x.step == "Final QA" and x.had_failed_attempt, t.neighborhood))
             self.facts.setdefault(t.property_code, []).append(TurnFacts(
                 tid, t.property_code, t.neighborhood, t.bedrooms, t.move_out.date(), f.state == "completed", f.late, f.at_risk,
                 f.slip_wd, frozenset(t.steps), days, b.primary_cause, b.root_step))
@@ -274,32 +281,43 @@ class RollupIndex:
         return [j for j in self.jobs.get(prop, []) if f.date_from <= j.move_out <= f.date_to and (not step or j.step == step)
                 and not j.rework_excluded and (not f.steps or j.step in f.steps)]
 
-    def resources(self, prop: str, f: Filters, resource_type: str | None = None, step: str | None = None) -> list[dict]:
-        jobs = self._jobs(prop, f, step)
-        by: dict[tuple, list[ResourceJob]] = {}
+    def scored_jobs(self, prop: str, f: Filters, step: str | None = None) -> list[ResourceJob]:
+        """The finished, measured jobs the scorecard and the resource detail both count, so the two always agree."""
+        return [j for j in self._jobs(prop, f, step) if not f.neighborhoods or j.neighborhood in f.neighborhoods]
+
+    def resources(self, prop: str, f: Filters, resource_type: str | None = None, step: str | None = None, by: str = "step") -> list[dict]:
+        """The scorecard. `by="step"` is one row per resource and step (TRD 10); `by="resource"` is one row per resource, with the
+        step they do most as `step` and every step they did in `work_types`."""
+        jobs = self.scored_jobs(prop, f, step)
+        groups: dict[tuple, list[ResourceJob]] = {}
+        step_lags: dict[str, list[float]] = {}
         for j in jobs:
-            by.setdefault((j.resource_id, j.step), []).append(j)
+            groups.setdefault((j.resource_id, j.step if by == "step" else None), []).append(j)
+            step_lags.setdefault(j.step, []).append(j.assign_to_start)
+        step_p50_lag = {s: median(v) for s, v in step_lags.items()}
         pool: dict[tuple, list[tuple[str, float]]] = {}
         for j in jobs:
             pool.setdefault((j.step, j.band), []).append((j.resource_id, j.duration))
         offers = self._offers(prop, f)
         rows = []
-        for (rid, st), js in by.items():
+        for (rid, _), js in groups.items():
             if resource_type and js[0].resource_type != resource_type:
                 continue
-            bands: dict[str, int] = {}
-            for j in js:
-                bands[j.band] = bands.get(j.band, 0) + 1
+            mix = Counter((j.step, j.band) for j in js)
+            work = Counter(j.step for j in js).most_common()
             peer_num = peer_den = 0.0
-            for band, n in bands.items():  # peers on the same step and bedroom band, weighted by this resource's own mix (F11)
-                peers = [d for r, d in pool.get((st, band), []) if r != rid]
+            for key, n in mix.items():  # peers on the same step and bedroom band, weighted by this resource's own mix (F11)
+                peers = [d for r, d in pool.get(key, []) if r != rid]
                 if peers:
                     peer_num += n * median(peers)
                     peer_den += n
             m = lambda xs: sum(xs) / len(xs)
             ls, ov = m([j.late_start for j in js]), m([j.overrun for j in js])
             o = offers.get(rid, (0, 0))
-            rows.append({"resource_id": rid, "resource_name": js[0].resource_name, "resource_type": js[0].resource_type, "step": st,
+            rows.append({"resource_id": rid, "resource_name": js[0].resource_name, "resource_type": js[0].resource_type, "step": work[0][0],
+                         "work_types": [{"step": s, "jobs": n} for s, n in work],
+                         # design extension: what this resource's own mix of work usually waits, across every resource
+                         "step_p50_assign_to_start": _r(sum(step_p50_lag[s] * n for s, n in work) / len(js)),
                          "jobs": len(js), "p50_assign_to_start": _r(median(j.assign_to_start for j in js)),
                          "p50_start_to_finish": _r(median(j.duration for j in js)),
                          "peer_p50_start_to_finish": _r(peer_num / peer_den) if peer_den else None,

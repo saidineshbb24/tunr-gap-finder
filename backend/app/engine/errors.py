@@ -9,6 +9,10 @@ class StepNotFound(KeyError):
     """The turn has no such step in its plan (404)."""
 
 
+class ResourceNotFound(KeyError):
+    """An unknown resource id (404)."""
+
+
 class InvalidOverride(ValueError):
     """A bad override: a date before the data date, or a missing reason (400)."""
 

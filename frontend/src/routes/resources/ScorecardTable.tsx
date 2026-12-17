@@ -76,7 +76,20 @@ export function ScorecardTable({ rows, toneOf, sort, onSort, onOpen, loading, em
           );
         },
       },
-      { key: "step", title: "Step", width: 142, dataIndex: "step", render: (s: string) => <span className="text-[13px] text-ink-2">{s}</span> },
+      {
+        key: "step",
+        title: "Work types",
+        width: 178,
+        render: (_, r) => {
+          const all = r.work_types ?? [{ step: r.step, jobs: r.jobs }];
+          return (
+            <span className="text-[13px] text-ink-2" title={all.map((w) => `${w.step}: ${w.jobs}`).join(", ")}>
+              {r.step}
+              {all.length > 1 && <span className="text-muted"> +{all.length - 1} more</span>}
+            </span>
+          );
+        },
+      },
       {
         key: "jobs",
         title: "Jobs",
@@ -154,7 +167,7 @@ export function ScorecardTable({ rows, toneOf, sort, onSort, onOpen, loading, em
       <CardHeader
         className="pb-4 pl-3 pr-1"
         title="All resources"
-        subtitle="Worst values are bold and marked ▲. Row click lists that resource's turns."
+        subtitle="Click a resource to see their jobs, late turns and how long each work type takes them."
         right={
           <Dropdown
             trigger={["click"]}
@@ -168,7 +181,7 @@ export function ScorecardTable({ rows, toneOf, sort, onSort, onOpen, loading, em
         }
       />
       <Table<ResourceScore>
-        rowKey={(r) => `${r.resource_id}-${r.step}`}
+        rowKey="resource_id"
         columns={columns}
         dataSource={rows}
         loading={loading}
@@ -189,7 +202,7 @@ export function ScorecardTable({ rows, toneOf, sort, onSort, onOpen, loading, em
           },
           tabIndex: 0,
           className: "cursor-pointer",
-          "aria-label": `List ${r.resource_name}'s turns`,
+          "aria-label": `Show ${r.resource_name}'s metrics`,
         })}
       />
     </Card>

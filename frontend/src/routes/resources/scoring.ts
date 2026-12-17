@@ -52,3 +52,9 @@ export const AVATAR_TONES = [
 
 export const TYPE_LABEL = { internal: "Internal", external: "External" } as const;
 export const TYPE_ROLE = { internal: "Internal technician", external: "External vendor" } as const;
+
+/** Work time people can picture: hours under one working day ("4.1 h"), working days from there ("2.3 d"). */
+export function formatWork(days: number | null | undefined, hoursPerDay: number): string {
+  if (days == null || Number.isNaN(days)) return "-";
+  return Math.abs(days) < 1 ? `${(days * hoursPerDay).toFixed(1)} h` : `${days.toFixed(1)} d`;
+}
