@@ -6,6 +6,7 @@ import { SegmentedTabs } from "@/components/ui/SegmentedTabs";
 import { EmptyState } from "@/components/ui/States";
 import type { DaysLostCalendar as Calendar } from "@/types/neighborhood.type";
 import { formatDay } from "@/utils/format";
+import { tablePagination } from "@/components/ui/pagination";
 
 /** One sequential blue ramp (TRD 11.3): light = few days, dark = many. Index 0 is "no days lost". */
 // CSS variables (index.css) so the dark theme can re-tint the ramp. Light: #f3f5f8, #dbeafe, #bfdbfe, #93c5fd, #60a5fa, #3b82f6, #2563eb.
@@ -107,7 +108,7 @@ export function DaysLostCalendar({ calendar, focus, onFocus }: { calendar: Calen
       ) : (
         <Table
           size="small"
-          pagination={false}
+          pagination={tablePagination()}
           scroll={{ x: "max-content" }}
           rowKey="name"
           dataSource={rows.map((r) => ({ name: r.name, days: r.days, total: r.days.reduce((s, d) => s + (d || 0), 0) }))}

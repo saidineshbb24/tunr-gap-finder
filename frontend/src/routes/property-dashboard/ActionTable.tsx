@@ -8,6 +8,7 @@ import { Card, CardHeader } from "@/components/ui/Card";
 import { cx } from "@/components/ui/cx";
 import { SegmentedTabs } from "@/components/ui/SegmentedTabs";
 import { Icon } from "@/components/ui/IconCircle";
+import { DASHBOARD_PAGE_SIZE, TABLE_PAGE_SIZE, tablePagination } from "@/components/ui/pagination";
 import { EmptyState, InlineError } from "@/components/ui/States";
 import { StatusChip } from "@/components/ui/StatusChip";
 import { type Filters, useFilterSearch, useFilters } from "@/hooks/useFilters";
@@ -27,9 +28,11 @@ export const NEED_ACTION: TurnStatus[] = ["late", "at_risk"];
 /** Both tables now list every open turn under "All", on-track ones included. */
 const ALL_STATUS: Record<TableScope, TurnStatus[]> = { action: ["late", "at_risk", "on_track"], active: ["late", "at_risk", "on_track"] };
 const tabStatus = (tab: ActionTab, scope: TableScope): TurnStatus[] => (tab === "all" ? ALL_STATUS[scope] : tab === "attention" ? NEED_ACTION : [tab]);
+/** Page size of the count-only queries (banner and Turns tab counts) that share a cache entry; they read the total only. */
 export const PAGE_SIZE = 20;
-/** Rows shown before "View all". */
-const PREVIEW_ROWS = 5;
+/** While searching, the table loads every open turn (up to the API's 200-row cap) and pages the matches itself,
+ *  because the API has no search parameter. */
+const SEARCH_ROWS = 200;
 
 /** Avatar tints, fixed per resource so a person keeps one colour on every row. */
 const AVATAR = [
@@ -109,29 +112,42 @@ interface Props {
 
 /** Open turns that are late or at risk (TRD 11.2 action table, F5). Row click opens the turn detail. */
 export function ActionTable({ filters, tab, onTab, counts, component, onClearComponent, resourceId, onClearResource, scope = "action", className, ref }: Props & { ref?: Ref<HTMLElement> }) {
-  const [page, setPage] = useState(1);
-  const [expanded, setExpanded] = useState(false);
   // Search narrows only this table, so it lives in the table header.
   const [search, setSearch] = useState("");
+  const pageSize = scope === "action" ? DASHBOARD_PAGE_SIZE : TABLE_PAGE_SIZE;
+  const searching = search.trim() !== "";
+  // The page belongs to one view: a new tab, cause, resource, filter or search starts again at page 1 in the same
+  // render, so no request is ever made for page 3 of a view that may have one page.
+  const viewKey = JSON.stringify([tab, component, resourceId, filters.from, filters.to, filters.neighborhoods, filters.steps, search.trim().toLowerCase()]);
+  const [paging, setPaging] = useState({ key: viewKey, page: 1 });
+  const page = paging.key === viewKey ? paging.page : 1;
+  const setPage = (p: number) => setPaging({ key: viewKey, page: p });
   const navigate = useNavigate();
   const keep = useFilterSearch();
   const { reset } = useFilters();
   const { ask } = useAsk();
-  const q = usePropertyTurns(filters, { status: tabStatus(tab, scope), component: component ?? undefined, resourceId: resourceId ?? undefined, openOnly: true, sort: "slip_desc", page, size: PAGE_SIZE });
+  const q = usePropertyTurns(filters, { status: tabStatus(tab, scope), component: component ?? undefined, resourceId: resourceId ?? undefined, openOnly: true, sort: "slip_desc", page: searching ? 1 : page, size: searching ? SEARCH_ROWS : pageSize });
 
   const open = (t: TurnListItem) => navigate(`/turns/${encodeURIComponent(t.turn_id)}${keep}`);
   const active = scope === "active";
-  // A tab is a view, not a filter: every tab shows the short preview and "View all". Only a cause, resource or search narrows it.
-  const filtered = !!component || !!resourceId || !!search.trim();
-  // The Turns screen is the full list, so it never shows the five-row preview.
-  const showAll = active || expanded || filtered;
-
-  const rows = useMemo(() => {
+  // Search matches across every open turn; without a search the server already returned just this page.
+  const hits = useMemo(() => {
     const all = q.data?.data.turns ?? [];
     const s = search.trim().toLowerCase();
-    const hits = s ? all.filter((t) => [t.unit_code, t.turn_id, t.neighborhood_name, t.root_step, t.open_step, turnReason(t), ...(t.resources ?? []).map((r) => r.resource_name)].some((v) => v?.toLowerCase().includes(s))) : all;
-    return showAll ? hits : hits.slice(0, PREVIEW_ROWS);
-  }, [q.data, search, showAll]);
+    return s ? all.filter((t) => [t.unit_code, t.turn_id, t.neighborhood_name, t.root_step, t.open_step, turnReason(t), ...(t.resources ?? []).map((r) => r.resource_name)].some((v) => v?.toLowerCase().includes(s))) : all;
+  }, [q.data, search]);
+  const rows = searching ? hits.slice((page - 1) * pageSize, page * pageSize) : hits;
+  const rowTotal = searching ? hits.length : (q.data?.pagination.total ?? 0);
+
+  // "View all" opens the Turns screen on the same status, keeping the global filters, cause and resource.
+  const viewAll = () => {
+    const params = new URLSearchParams(keep.replace(/^\?/, ""));
+    if (tab !== "late") params.set("status", tab);
+    if (component) params.set("component", component);
+    if (resourceId) params.set("resource_id", resourceId);
+    const qs = params.toString();
+    navigate(`/turns${qs ? `?${qs}` : ""}`);
+  };
 
   const total = q.data?.pagination.total ?? (counts ? counts.late + counts.at_risk : 0);
 
@@ -254,12 +270,10 @@ export function ActionTable({ filters, tab, onTab, counts, component, onClearCom
                 className="min-w-0 flex-1 bg-transparent text-[13px] text-ink outline-none placeholder:text-subtle"
               />
             </label>
-            {!active && !filtered && total > PREVIEW_ROWS && (
-              <button type="button" onClick={() => setExpanded((e) => !e)} className="inline-flex cursor-pointer items-center gap-2 rounded-full px-3 py-2 text-sm font-medium text-ink-2 hover:bg-well focus-visible:outline-2 focus-visible:outline-primary">
-                {expanded ? "Show fewer" : `View all ${total}`}
-                <span aria-hidden className={cx("transition-transform", expanded && "-rotate-90")}>
-                  →
-                </span>
+            {!active && total > 0 && (
+              <button type="button" onClick={viewAll} className="inline-flex cursor-pointer items-center gap-2 rounded-full px-3 py-2 text-sm font-medium text-ink-2 hover:bg-well focus-visible:outline-2 focus-visible:outline-primary">
+                View all {total}
+                <span aria-hidden>→</span>
               </button>
             )}
           </span>
@@ -279,16 +293,7 @@ export function ActionTable({ filters, tab, onTab, counts, component, onClearCom
             dataSource={rows}
             loading={q.isLoading || (q.isFetching && q.isPlaceholderData)}
             onRow={(t) => ({ onClick: () => open(t), className: "cursor-pointer" })}
-            pagination={
-              showAll &&
-              (q.data?.pagination.total_pages ?? 1) > 1 && {
-                current: page,
-                pageSize: PAGE_SIZE,
-                total: q.data?.pagination.total,
-                onChange: setPage,
-                showSizeChanger: false,
-              }
-            }
+            pagination={tablePagination(pageSize, { current: page, total: rowTotal, onChange: setPage })}
             locale={{ emptyText: <EmptyState text={search ? "No turns match your search" : active ? "No active turns in this range" : "No turns needing attention or at risk in this range"} onReset={search ? undefined : reset} /> }}
           />
         </ConfigProvider>
