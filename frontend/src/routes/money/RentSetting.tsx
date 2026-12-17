@@ -52,7 +52,7 @@ export function RentSetting({ rent, onChange }: { rent: number; onChange: (v: nu
               setEditing(true);
             }}
             aria-label={`Rent per vacant day: $${rent}. Edit`}
-            className="inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-full border-[1.5px] border-[#93c5fd] bg-white py-[7px] pl-3.5 pr-2.5 text-[15px] font-semibold text-ink hover:bg-primary-100/40"
+            className="inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-full border-[1.5px] border-[#93c5fd] bg-surface dark:border-primary-300/60 py-[7px] pl-3.5 pr-2.5 text-[15px] font-semibold text-ink hover:bg-primary-100/40"
           >
             ${rent}
             <Icon src={editLine} size={14} />
@@ -72,10 +72,10 @@ export function RentSetting({ rent, onChange }: { rent: number; onChange: (v: nu
           aria-valuetext={`$${rent} per day`}
           className="peer absolute inset-0 z-10 h-6 w-full cursor-pointer opacity-0"
         />
-        <div className="absolute inset-x-0 top-2 h-2 rounded-full bg-[#e2e8f0]" />
+        <div className="absolute inset-x-0 top-2 h-2 rounded-full bg-[#e2e8f0] dark:bg-track" />
         <div className="absolute left-0 top-2 h-2 rounded-full bg-gradient-to-r from-primary-300 to-primary" style={{ width: `${pct}%` }} />
         <div
-          className="pointer-events-none absolute top-0 size-6 -translate-x-1/2 rounded-full border-[3px] border-primary bg-white shadow-[0_4px_10px_-2px_#2663eb59] peer-focus-visible:ring-4 peer-focus-visible:ring-primary-200"
+          className="pointer-events-none absolute top-0 size-6 -translate-x-1/2 rounded-full border-[3px] border-primary bg-surface shadow-[0_4px_10px_-2px_#2663eb59] peer-focus-visible:ring-4 peer-focus-visible:ring-primary-200"
           style={{ left: `${pct}%` }}
           aria-hidden
         />

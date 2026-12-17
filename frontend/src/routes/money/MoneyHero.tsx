@@ -29,7 +29,7 @@ export function MoneyHero({
   onRent: (v: number) => void;
 }) {
   return (
-    <section className="flex w-full flex-col gap-6 rounded-[28px] bg-white pb-6 pl-8 pr-6 pt-7 shadow-card lg:flex-row lg:items-center">
+    <section className="flex w-full flex-col gap-6 rounded-[28px] bg-surface pb-6 pl-8 pr-6 pt-7 shadow-card lg:flex-row lg:items-center">
       <div className="flex min-w-0 flex-1 flex-col gap-2">
         <div className="flex items-center gap-2.5">
           <IconCircle size={36} variant="gradient">

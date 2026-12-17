@@ -136,6 +136,10 @@ function Note({ s }: { s: TurnStep }) {
   );
 }
 
+// Planned and actual share one bar height so their lengths compare directly; planned is a soft fill, not a frame.
+const BAR_H = "h-6";
+const PLANNED_CLASS = "border border-dashed border-subtle bg-track";
+
 const SEG_CLASS: Record<SegKind, string> = {
   actual: "bg-brand",
   lost: "bg-warning",
@@ -146,13 +150,13 @@ const SEG_CLASS: Record<SegKind, string> = {
 function Legend() {
   const item = (cls: string, label: string) => (
     <span className="flex items-center gap-1.5">
-      <span className={cx("h-2.5 w-5 rounded-full", cls)} />
+      <span className={cx("h-3 w-5 rounded-sm", cls)} />
       {label}
     </span>
   );
   return (
     <div className="flex flex-wrap items-center gap-4 text-xs text-ink-3">
-      {item("border border-dashed border-subtle", "Planned")}
+      {item(PLANNED_CLASS, "Planned")}
       {item(SEG_CLASS.actual, "Actual")}
       {item(SEG_CLASS.lost, "Days lost")}
       {item(SEG_CLASS.predicted, "Predicted")}
@@ -239,14 +243,21 @@ export function StepJourney({ turn, onSelectStep }: { turn: TurnDetail; onSelect
                     <span className="relative block h-full">
                       {planned && (
                         <span
-                          className="absolute top-1/2 h-7 -translate-y-1/2 rounded-md border border-dashed border-subtle"
+                          className={cx("absolute top-1/2 -translate-y-1/2 rounded-md", BAR_H, PLANNED_CLASS)}
                           style={span(planned[0], planned[1])}
                         />
                       )}
                       {segs.map((g, i) => (
                         <span
                           key={i}
-                          className={cx("absolute top-1/2 h-3.5 -translate-y-1/2 rounded-full", SEG_CLASS[g.kind], offPath && "opacity-40")}
+                          className={cx(
+                            "absolute top-1/2 -translate-y-1/2",
+                            BAR_H,
+                            i === 0 && "rounded-l-md",
+                            i === segs.length - 1 && "rounded-r-md",
+                            SEG_CLASS[g.kind],
+                            offPath && "opacity-40",
+                          )}
                           style={span(g.from, g.to)}
                         />
                       ))}

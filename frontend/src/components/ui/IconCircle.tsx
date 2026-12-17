@@ -2,9 +2,9 @@ import type { ReactNode } from "react";
 import { cx } from "./cx";
 
 const VARIANT = {
-  white: "bg-white",
+  white: "bg-surface",
   well: "bg-canvas",
-  dark: "bg-ink",
+  dark: "bg-solid",
   gradient: "bg-icon-gradient",
   glass: "bg-white/20",
 } as const;

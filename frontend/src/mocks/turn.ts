@@ -3,7 +3,7 @@
 import type { Component, Step } from "@/types/common.type";
 import { STEPS } from "@/types/common.type";
 import type { TurnListItem } from "@/types/property.type";
-import type { PlannedFinishBody, StepComponents, TurnDetail, TurnStep } from "@/types/turn.type";
+import type { PlannedFinishBody, StepComponents, TurnDetail, TurnStep, UnitHistory } from "@/types/turn.type";
 import { CALENDAR_TURNS, TURNS } from "./property";
 import { MOCK_AS_OF, type MockHandler, MockHttpError } from "./types";
 
@@ -226,9 +226,45 @@ function generate(row: TurnListItem): TurnDetail {
   return detail;
 }
 
+// ---------- Unit history (design extension) ----------
+
+// Hand-set stories for the demo units, so the card says something worth reading on the turns people open first.
+const HISTORY: Record<string, UnitHistory> = {
+  "LK-214": { past_turns: 4, since: "2023-06-14", late_turns: 3, final_qa_failed_turns: 0, final_qa_rework_days: null, top_root_step: "Flooring", top_root_step_turns: 3 },
+  "PR-233": { past_turns: 3, since: "2024-01-08", late_turns: 2, final_qa_failed_turns: 2, final_qa_rework_days: 1.5, top_root_step: "Final QA", top_root_step_turns: 2 },
+};
+
+/** Small stable hash, so every other unit gets the same made-up history on every load. */
+function seed(text: string): number {
+  let h = 0;
+  for (const ch of text) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+  return h;
+}
+
+function historyFor(d: TurnDetail): UnitHistory {
+  const known = HISTORY[d.unit_code];
+  if (known) return known;
+  const h = seed(d.unit_code);
+  const past = h % 5; // 0 to 4 earlier turns; 0 exercises the "first turn" copy
+  if (past === 0) return { past_turns: 0, since: null, late_turns: 0, final_qa_failed_turns: 0, final_qa_rework_days: null, top_root_step: null, top_root_step_turns: 0 };
+  const late = Math.min(past, (h >>> 3) % (past + 1));
+  const qaFails = Math.min(past, (h >>> 6) % 3 === 0 ? 1 : 0);
+  const root = late > 0 ? STEPS[(h >>> 9) % STEPS.length] : null;
+  return {
+    past_turns: past,
+    since: addDays(d.move_out_date ?? DATA_DAY, -300 * past),
+    late_turns: late,
+    final_qa_failed_turns: qaFails,
+    final_qa_rework_days: qaFails > 0 ? 1.0 : null,
+    top_root_step: root,
+    top_root_step_turns: root ? Math.max(1, late - ((h >>> 12) % 2)) : 0,
+  };
+}
+
 // Built once (performance rule 3); overrides are kept beside the base data and applied on read.
 const BASE = new Map<string, TurnDetail>([[LK214.turn_id, LK214]]);
 for (const row of [...TURNS, ...CALENDAR_TURNS]) if (!BASE.has(row.turn_id)) BASE.set(row.turn_id, generate(row));
+for (const d of BASE.values()) d.unit_history = historyFor(d);
 
 const OVERRIDES = new Map<string, Map<Step, { planned_finish: string; reason: string }>>();
 

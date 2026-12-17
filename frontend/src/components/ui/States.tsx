@@ -8,7 +8,7 @@ export function ErrorState({ error, onRetry, className }: { error: unknown; onRe
   const message = error instanceof Error ? error.message : "Something went wrong";
   const requestId = error instanceof ApiError ? error.requestId : undefined;
   return (
-    <div className={cx("rounded-3xl bg-white p-6 shadow-card", className)} role="alert">
+    <div className={cx("rounded-3xl bg-surface p-6 shadow-card", className)} role="alert">
       <Result
         status="error"
         title="Could not load this view"

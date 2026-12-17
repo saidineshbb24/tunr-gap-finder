@@ -24,7 +24,7 @@ export function ValueTiles({ tiles, rent }: { tiles: ValueTile[]; rent: number }
         return (
           <section
             key={t.key}
-            className={cx("flex min-w-0 flex-col gap-[18px] rounded-3xl px-6 py-[22px]", hero ? "bg-insight-gradient shadow-primary-lg" : "bg-white shadow-card")}
+            className={cx("flex min-w-0 flex-col gap-[18px] rounded-3xl px-6 py-[22px]", hero ? "bg-insight-gradient shadow-primary-lg" : "bg-surface shadow-card")}
           >
             <div className="flex items-center gap-3">
               <IconCircle size={40} variant={hero ? "white" : "well"}>

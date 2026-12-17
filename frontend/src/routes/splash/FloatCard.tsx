@@ -6,7 +6,7 @@ export function FloatCard({ className, rotate, circle, icon, title, detail }: { 
   return (
     <div
       className={cx(
-        "absolute flex items-center gap-3 rounded-[20px] border border-white/90 bg-white/72 py-3 pl-3 pr-[18px] shadow-[0_16px_36px_-8px_#0f172914] backdrop-blur-[10px]",
+        "absolute flex items-center gap-3 rounded-[20px] border border-white/90 bg-white/72 dark:border-white/10 dark:bg-[#161924]/80 py-3 pl-3 pr-[18px] shadow-[0_16px_36px_-8px_#0f172914] backdrop-blur-[10px]",
         className,
       )}
       style={{ transform: `rotate(${rotate}deg)` }}

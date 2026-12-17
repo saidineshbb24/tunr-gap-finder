@@ -1,6 +1,9 @@
 @import "tailwindcss";
 @import "@fontsource-variable/geist";
 
+/* dark: classes follow the theme toggle (a "dark" class on <html>), not the OS setting. */
+@custom-variant dark (&:where(.dark, .dark *));
+
 /* Tokens from the Figma flow "Turn Gap Finder · Light". Use these names, not raw hex, in components. */
 @theme {
   --font-sans: "Geist Variable", ui-sans-serif, system-ui, sans-serif;
@@ -10,7 +13,9 @@
   --color-failure: #bd0b43;
   --color-warning: #cc5806;
 
-  /* Surfaces */
+  /* Surfaces. surface = cards and panels (white in light); solid = dark fills that carry white text. */
+  --color-surface: #ffffff;
+  --color-solid: #0f172a;
   --color-canvas: #f3f5f8;
   --color-well: #f6f7f9;
   --color-track: #eef1f5;
@@ -45,6 +50,102 @@
   --shadow-pop: 0px 12px 32px -6px #0f17291f;
   --shadow-primary: 0px 6px 16px -4px #2663eb4d;
   --shadow-primary-lg: 0px 12px 28px -8px #2663eb47;
+}
+
+/* Colours used from JS (inline styles), as variables so the dark theme can re-tint them. Light values unchanged. */
+:root {
+  --color-comp-overrun: var(--color-primary);
+  --color-comp-late-start: var(--color-amber);
+  --color-comp-late-assignment: #0f172a;
+  --color-comp-other: var(--color-subtle);
+  /* Neighborhoods days-lost calendar ramp: light = few days, strong = many. */
+  --ramp-0: #f3f5f8;
+  --ramp-1: #dbeafe;
+  --ramp-2: #bfdbfe;
+  --ramp-3: #93c5fd;
+  --ramp-4: #60a5fa;
+  --ramp-5: #3b82f6;
+  --ramp-6: #2563eb;
+}
+
+/* Dark theme, from the "Turn Gap Finder · Dark" reference. Same token names, dark values; layout never changes.
+   The ThemeToggle in the top nav puts the "dark" class on <html>. */
+.dark {
+  color-scheme: dark;
+
+  --color-brand: #5b7cfa;
+  --color-failure: #f87171;
+  --color-warning: #f59e57;
+
+  --color-surface: #151822;
+  --color-solid: #2a2f42;
+  --color-canvas: #1b1e2a;
+  --color-well: #1a1d28;
+  --color-track: #262a38;
+  --color-line: #262a37;
+  --color-line-soft: #1f222e;
+
+  --color-ink: #f1f3f9;
+  --color-ink-2: #d4d8e3;
+  --color-ink-3: #a9afbf;
+  --color-muted: #8a91a3;
+  --color-subtle: #5f6678;
+
+  --color-primary: #5b7cfa;
+  --color-primary-400: #6d8bfb;
+  --color-primary-300: #93a8ff;
+  --color-primary-200: #2c3a6e;
+  --color-primary-100: #1c2447;
+  --color-primary-700: #a5b8ff;
+
+  --color-late: #f87171;
+  --color-late-bg: #3a1a1f;
+  --color-risk: #f5b544;
+  --color-risk-bg: #3a2c12;
+  --color-amber: #f5b544;
+  --color-ok: #4ade80;
+  --color-ok-bg: #12301f;
+
+  --color-comp-late-assignment: #8b7cf6;
+
+  --ramp-0: #1b1e2a;
+  --ramp-1: #1f2a52;
+  --ramp-2: #283a78;
+  --ramp-3: #33499c;
+  --ramp-4: #4560d0;
+  --ramp-5: #5b7cfa;
+  --ramp-6: #93a8ff;
+}
+
+/* Tailwind bakes shadow values into the utility, so set the dark ones here: a hairline edge plus a deeper drop, as in the reference. */
+.dark .shadow-card {
+  --tw-shadow: 0 0 0 1px #ffffff0d, 0 2px 8px 0 #00000066;
+}
+.dark .shadow-pop {
+  --tw-shadow: 0 0 0 1px #ffffff12, 0 12px 32px -6px #000000a6;
+}
+
+/* Dark gradients: indigo and violet in place of the light blues. */
+.dark .bg-primary-gradient {
+  background-image: linear-gradient(180deg, #6d7ffa 0%, #5160e8 100%);
+}
+.dark .bg-hero-gradient {
+  background-image: linear-gradient(202deg, #2a2f7a 14.6%, #1a1e4c 85.4%);
+}
+.dark .bg-insight-gradient {
+  background-image: linear-gradient(206deg, #3d3185 14.6%, #252058 85.4%);
+  box-shadow: 0 0 0 1px #5a4bb04d, 0 14px 30px -8px #00000080;
+}
+.dark .bg-icon-gradient {
+  background-image: linear-gradient(225deg, #8b7cf6 14.6%, #5b6cf0 85.4%);
+}
+.dark .text-gradient {
+  background-image: linear-gradient(90deg, #93a8ff, #c4b5fd);
+}
+
+/* Grey SVG icons loaded as <img> cannot take currentColor; lighten them in dark. */
+.dark .icon-mono {
+  filter: brightness(0) invert(0.72);
 }
 
 @layer base {

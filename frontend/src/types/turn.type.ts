@@ -5,7 +5,7 @@ import type { AsOf, Component, Step, TurnStatus } from "./common.type";
 
 /**
  * TRD 10 shows "completed" and "in_progress". Design extension: "not_started" for a step that has not begun
- * (assigned or not), so the Next step card can say "assigned, not started".
+ * (assigned or not), so the Current step fact can say "assigned, not started".
  */
 export type StepState = "completed" | "in_progress" | "not_started";
 
@@ -58,6 +58,25 @@ export interface TurnStep {
   override_reason?: string | null;
 }
 
+/**
+ * Design extension: what this unit's earlier turns looked like. The engine counts finished turns of the same unit
+ * (`unit_hmy`) whose move-out is before this turn's, using the same rules as any other turn (TRD 8). Missing means the
+ * backend does not send it yet; past_turns 0 means this is the first turn we have for the unit.
+ */
+export interface UnitHistory {
+  past_turns: number;
+  /** Earliest move-out among those turns, so the card can say how far back it looks. */
+  since: string | null;
+  late_turns: number;
+  /** Past turns with at least one failed Final QA (Cannot Complete, D21). */
+  final_qa_failed_turns: number;
+  /** Average working days of Final QA rework on the turns that failed it. */
+  final_qa_rework_days: number | null;
+  /** The step that was the root step most often on the late past turns, and on how many of them. */
+  top_root_step: Step | null;
+  top_root_step_turns: number;
+}
+
 export interface TurnDetail extends AsOf {
   turn_id: string;
   property_code: string;
@@ -75,6 +94,8 @@ export interface TurnDetail extends AsOf {
   contributions: { step: Step; days: number }[];
   data_issues: string[];
   steps: TurnStep[];
+  /** Design extension, see UnitHistory. */
+  unit_history?: UnitHistory | null;
 }
 
 /** Body of PUT /turns/{turn_id}/steps/{step}/planned-finish. Both fields are required (TRD 11.4). */

@@ -92,7 +92,7 @@ export function StepsTable({ turn, highlighted, pendingStep, saveError, onEdit, 
             {chips.map((c) => (
               <ComponentChip key={c} component={c} days={s.components[c]} />
             ))}
-            {!onPath(s) && <Chip className="bg-[#f1f5f9] text-ink-3">Off critical path</Chip>}
+            {!onPath(s) && <Chip className="bg-[#f1f5f9] text-ink-3 dark:bg-[#232735]">Off critical path</Chip>}
             {s.label === "Offer pending" || s.label === "Ready, not assigned" ? <Chip className="bg-risk-bg text-risk">{s.label}</Chip> : null}
             {isIncomplete(s) && (
               <Tooltip title={turn.data_issues.length ? turn.data_issues.join(". ") : "A timestamp for this step is missing"}>
@@ -128,7 +128,7 @@ export function StepsTable({ turn, highlighted, pendingStep, saveError, onEdit, 
                 type="button"
                 disabled={pending}
                 onClick={() => onEdit(s)}
-                className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-primary-200 bg-white py-1.5 pl-2.5 pr-3.5 text-xs font-semibold text-primary hover:bg-primary-100/40 disabled:cursor-wait disabled:opacity-60"
+                className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-primary-200 bg-surface py-1.5 pl-2.5 pr-3.5 text-xs font-semibold text-primary hover:bg-primary-100/40 disabled:cursor-wait disabled:opacity-60"
               >
                 <Icon src={editBlue} size={13} />
                 Edit

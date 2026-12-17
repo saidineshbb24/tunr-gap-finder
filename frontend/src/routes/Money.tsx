@@ -19,17 +19,17 @@ import { type ValueTile, ValueTiles } from "./money/ValueTiles";
 function LoadingBody() {
   return (
     <div className="flex w-full flex-col gap-5" aria-busy="true" aria-label="Loading money view">
-      <div className="rounded-[28px] bg-white p-8 shadow-card">
+      <div className="rounded-[28px] bg-surface p-8 shadow-card">
         <Skeleton active paragraph={{ rows: 4 }} />
       </div>
       <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
         {[0, 1, 2].map((i) => (
-          <div key={i} className="rounded-3xl bg-white p-6 shadow-card">
+          <div key={i} className="rounded-3xl bg-surface p-6 shadow-card">
             <Skeleton active paragraph={{ rows: 2 }} />
           </div>
         ))}
       </div>
-      <div className="rounded-3xl bg-white p-6 shadow-card">
+      <div className="rounded-3xl bg-surface p-6 shadow-card">
         <Skeleton active paragraph={{ rows: 5 }} />
       </div>
     </div>
@@ -79,7 +79,7 @@ export default function Money() {
           <ValueTiles tiles={tiles} rent={rent} />
 
           <div className="flex w-full flex-col items-start gap-4 lg:flex-row">
-            <section className="flex w-full flex-col gap-[18px] rounded-3xl bg-white px-6 py-[22px] shadow-card lg:w-[560px] lg:shrink-0">
+            <section className="flex w-full flex-col gap-[18px] rounded-3xl bg-surface px-6 py-[22px] shadow-card lg:w-[560px] lg:shrink-0">
               {summary.error && <InlineError error={summary.error} />}
               {summary.data ? (
                 <CostByComponent parts={summary.data.days_lost_by_component} rent={rent} turns={money.data.turns_with_days_lost} topSteps={money.data.top_steps_by_component} />

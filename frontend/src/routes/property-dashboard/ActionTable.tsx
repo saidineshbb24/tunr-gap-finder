@@ -9,21 +9,31 @@ import { Icon } from "@/components/ui/IconCircle";
 import { EmptyState, InlineError } from "@/components/ui/States";
 import { StatusChip } from "@/components/ui/StatusChip";
 import { type Filters, useFilterSearch, useFilters } from "@/hooks/useFilters";
-import { colors } from "@/theme/tokens";
 import type { Component, TurnStatus } from "@/types/common.type";
 import type { TurnListItem } from "@/types/property.type";
 import { COMPONENT_LABEL, STATUS_LABEL, formatDay, formatSlip, initials } from "@/utils/format";
 import { turnReason } from "@/utils/turnReason";
 import { neighborhoodStyle } from "./neighborhoodStyle";
 
-export type ActionTab = "all" | "late" | "at_risk";
-const TAB_STATUS: Record<ActionTab, TurnStatus[]> = { all: ["late", "at_risk"], late: ["late"], at_risk: ["at_risk"] };
+/** "attention": late and at risk together, the turns that need the manager. */
+export type ActionTab = "all" | "attention" | "late" | "at_risk" | "on_track";
+/** "action": the S1 action table (late and at risk only, F5). "active": every open turn, on the Turns screen. */
+export type TableScope = "action" | "active";
+const ALL_STATUS: Record<TableScope, TurnStatus[]> = { action: ["late", "at_risk"], active: ["late", "at_risk", "on_track"] };
+const tabStatus = (tab: ActionTab, scope: TableScope): TurnStatus[] => (tab === "all" ? ALL_STATUS[scope] : tab === "attention" ? ALL_STATUS.action : [tab]);
 const PAGE_SIZE = 20;
 /** Rows shown before "View all". */
 const PREVIEW_ROWS = 5;
 
 /** Avatar tints, fixed per resource so a person keeps one colour on every row. */
-const AVATAR = ["bg-[#dbeafe] text-primary", "bg-[#ede9fe] text-[#6d28d9]", "bg-[#fef3c7] text-risk", "bg-[#ccfbf1] text-[#0f766e]", "bg-[#fce7f3] text-[#be185d]", "bg-[#e2e8f0] text-ink-2"];
+const AVATAR = [
+  "bg-[#dbeafe] text-primary dark:bg-[#1f2a52] dark:text-[#93a8ff]",
+  "bg-[#ede9fe] text-[#6d28d9] dark:bg-[#2b2552] dark:text-[#b9adff]",
+  "bg-[#fef3c7] text-risk dark:bg-[#3a2c12]",
+  "bg-[#ccfbf1] text-[#0f766e] dark:bg-[#123330] dark:text-[#5eead4]",
+  "bg-[#fce7f3] text-[#be185d] dark:bg-[#3a1830] dark:text-[#f9a8d4]",
+  "bg-[#e2e8f0] text-ink-2 dark:bg-[#2a2e3d]",
+];
 function avatarTone(id: string) {
   return AVATAR[[...id].reduce((a, c) => a + c.charCodeAt(0), 0) % AVATAR.length];
 }
@@ -38,12 +48,12 @@ function ResourceStack({ resources }: { resources?: TurnListItem["resources"] })
         <span
           key={r.resource_id}
           title={r.resource_name}
-          className={cx("flex size-8 shrink-0 items-center justify-center rounded-full text-[11px] font-semibold ring-2 ring-white", avatarTone(r.resource_id), i > 0 && "-ml-1.5")}
+          className={cx("flex size-8 shrink-0 items-center justify-center rounded-full text-[11px] font-semibold ring-2 ring-surface", avatarTone(r.resource_id), i > 0 && "-ml-1.5")}
         >
           {initials(r.resource_name)}
         </span>
       ))}
-      {more > 0 && <span className="-ml-1.5 flex size-8 shrink-0 items-center justify-center rounded-full bg-well text-[11px] font-semibold text-ink-3 ring-2 ring-white">+{more}</span>}
+      {more > 0 && <span className="-ml-1.5 flex size-8 shrink-0 items-center justify-center rounded-full bg-well text-[11px] font-semibold text-ink-3 ring-2 ring-surface">+{more}</span>}
     </span>
   );
 }
@@ -78,7 +88,8 @@ interface Props {
   /** Status picked on a KPI tile. */
   tab: ActionTab;
   onTab: (t: ActionTab) => void;
-  counts: { late: number; at_risk: number };
+  /** Fallback total before the list loads. */
+  counts?: { late: number; at_risk: number };
   search: string;
   /** Primary cause picked on "Where the days go" (TRD 11.2: click a bar filters by that component). */
   component: Component | null;
@@ -86,22 +97,26 @@ interface Props {
   /** From S4 "View turns" and row clicks: `?resource_id=V02`. */
   resourceId: string | null;
   onClearResource: () => void;
+  /** Defaults to "action". */
+  scope?: TableScope;
   className?: string;
 }
 
 /** Open turns that are late or at risk (TRD 11.2 action table, F5). Row click opens the turn detail. */
-export function ActionTable({ filters, tab, onTab, counts, search, component, onClearComponent, resourceId, onClearResource, className, ref }: Props & { ref?: Ref<HTMLElement> }) {
+export function ActionTable({ filters, tab, onTab, counts, search, component, onClearComponent, resourceId, onClearResource, scope = "action", className, ref }: Props & { ref?: Ref<HTMLElement> }) {
   const [page, setPage] = useState(1);
   const [expanded, setExpanded] = useState(false);
   const navigate = useNavigate();
   const keep = useFilterSearch();
   const { reset } = useFilters();
   const { ask } = useAsk();
-  const q = usePropertyTurns(filters, { status: TAB_STATUS[tab], component: component ?? undefined, resourceId: resourceId ?? undefined, openOnly: true, sort: "slip_desc", page, size: PAGE_SIZE });
+  const q = usePropertyTurns(filters, { status: tabStatus(tab, scope), component: component ?? undefined, resourceId: resourceId ?? undefined, openOnly: true, sort: "slip_desc", page, size: PAGE_SIZE });
 
   const open = (t: TurnListItem) => navigate(`/turns/${encodeURIComponent(t.turn_id)}${keep}`);
+  const active = scope === "active";
   const filtered = tab !== "all" || !!component || !!resourceId || !!search.trim();
-  const showAll = expanded || filtered;
+  // The Turns screen is the full list, so it never shows the five-row preview.
+  const showAll = active || expanded || filtered;
 
   const rows = useMemo(() => {
     const all = q.data?.data.turns ?? [];
@@ -110,7 +125,7 @@ export function ActionTable({ filters, tab, onTab, counts, search, component, on
     return showAll ? hits : hits.slice(0, PREVIEW_ROWS);
   }, [q.data, search, showAll]);
 
-  const total = q.data?.pagination.total ?? counts.late + counts.at_risk;
+  const total = q.data?.pagination.total ?? (counts ? counts.late + counts.at_risk : 0);
 
   const columns: TableColumnsType<TurnListItem> = [
     {
@@ -150,7 +165,7 @@ export function ActionTable({ filters, tab, onTab, counts, search, component, on
       // Every row is an open turn, so the date is always a prediction (never an actual finish).
       render: (_, t) => (
         <span className="flex flex-col gap-0.5 whitespace-nowrap" title={`Planned move-in ready ${formatDay(t.planned_move_in_ready)}`}>
-          <span className="text-[13px] font-semibold italic text-risk">{formatDay(t.predicted_move_in_ready)}</span>
+          <span className={cx("text-[13px] font-semibold italic", t.status === "on_track" ? "text-ink" : "text-risk")}>{formatDay(t.predicted_move_in_ready)}</span>
           <span className="text-[11px] text-subtle">Predicted</span>
         </span>
       ),
@@ -190,19 +205,20 @@ export function ActionTable({ filters, tab, onTab, counts, search, component, on
     <Card ref={ref} id="turns" className={cx("flex min-w-px flex-col scroll-mt-6 px-3 pb-3 pt-[22px]", className)}>
       <CardHeader
         className="pb-3 pl-3 pr-2"
-        title="Turns that need action"
+        title={active ? "Active turns" : "Turns that need action"}
         subtitle={
-          filtered && !search.trim() ? (
+          filtered && !search.trim() && (!active || component || resourceId) ? (
             <span className="inline-flex flex-wrap items-center gap-2">
-              {tab !== "all" && <FilterTag label={`Status: ${STATUS_LABEL[tab as TurnStatus]}`} onClear={() => onTab("all")} />}
+              {tab !== "all" && tab !== "attention" && !active && <FilterTag label={`Status: ${STATUS_LABEL[tab]}`} onClear={() => onTab("all")} />}
               {component && <FilterTag label={`Primary cause: ${COMPONENT_LABEL[component]}`} onClear={onClearComponent} />}
               {resourceId && <FilterTag label={`Resource: ${resourceId}`} onClear={onClearResource} />}
             </span>
           ) : (
-            "Late and at-risk, sorted by slip"
+            active ? "Late, at risk and on track, sorted by slip" : "Late and at-risk, sorted by slip"
           )
         }
         right={
+          !active &&
           !filtered &&
           total > PREVIEW_ROWS && (
             <button type="button" onClick={() => setExpanded((e) => !e)} className="inline-flex cursor-pointer items-center gap-2 rounded-full px-3 py-2 text-sm font-medium text-ink-2 hover:bg-well">
@@ -219,7 +235,7 @@ export function ActionTable({ filters, tab, onTab, counts, search, component, on
           <InlineError error={q.error} />
         </div>
       ) : (
-        <ConfigProvider theme={{ components: { Table: { headerBg: "transparent", headerColor: colors.muted, headerBorderRadius: 0, cellPaddingBlock: 14 } } }}>
+        <ConfigProvider theme={{ components: { Table: { headerBg: "transparent", headerColor: "var(--color-muted)", headerBorderRadius: 0, cellPaddingBlock: 14 } } }}>
           <Table<TurnListItem>
             rowKey="turn_id"
             size="middle"
@@ -237,7 +253,7 @@ export function ActionTable({ filters, tab, onTab, counts, search, component, on
                 showSizeChanger: false,
               }
             }
-            locale={{ emptyText: <EmptyState text={search ? "No turns match your search" : "No late or at-risk turns in this range"} onReset={search ? undefined : reset} /> }}
+            locale={{ emptyText: <EmptyState text={search ? "No turns match your search" : active ? "No active turns in this range" : "No late or at-risk turns in this range"} onReset={search ? undefined : reset} /> }}
           />
         </ConfigProvider>
       )}

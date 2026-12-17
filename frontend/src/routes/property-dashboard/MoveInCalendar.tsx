@@ -58,7 +58,7 @@ function MoreButton({ count, onClick, className }: { count: number; onClick: () 
     <button
       type="button"
       onClick={onClick}
-      className={cx("inline-flex w-fit cursor-pointer items-center rounded-full border border-primary-200 bg-white px-3 py-1 text-xs font-semibold text-primary hover:bg-primary-100", className)}
+      className={cx("inline-flex w-fit cursor-pointer items-center rounded-full border border-primary-200 bg-surface px-3 py-1 text-xs font-semibold text-primary hover:bg-primary-100", className)}
     >
       +{count} move-in ready
     </button>
@@ -144,7 +144,7 @@ export function MoveInCalendar({ filters }: { filters: Filters }) {
               type="button"
               aria-label={b.label}
               onClick={() => go(b.d)}
-              className="flex size-9 cursor-pointer items-center justify-center rounded-xl border border-line bg-white text-lg leading-none text-ink-2 hover:bg-well"
+              className="flex size-9 cursor-pointer items-center justify-center rounded-xl border border-line bg-surface text-lg leading-none text-ink-2 hover:bg-well"
             >
               {b.glyph}
             </button>

@@ -15,7 +15,7 @@ export function StepPicker() {
     <Dropdown
       trigger={["click"]}
       popupRender={() => (
-        <div className="flex min-w-48 flex-col gap-1 rounded-2xl border border-line-soft bg-white p-2 shadow-pop">
+        <div className="flex min-w-48 flex-col gap-1 rounded-2xl border border-line-soft bg-surface p-2 shadow-pop">
           {STEPS.map((s) => (
             <label key={s} className="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-1.5 text-[13px] text-ink-2 hover:bg-well">
               <Checkbox checked={value.includes(s)} onChange={() => toggle(s)} />
@@ -30,12 +30,12 @@ export function StepPicker() {
         </div>
       )}
     >
-      <button type="button" className="inline-flex shrink-0 cursor-pointer items-center gap-2 rounded-full border border-line bg-white py-1.5 pl-2 pr-4 text-sm font-medium text-ink hover:bg-well">
+      <button type="button" className="inline-flex shrink-0 cursor-pointer items-center gap-2 rounded-full border border-line bg-surface py-1.5 pl-2 pr-4 text-sm font-medium text-ink hover:bg-well">
         <IconCircle size={32}>
           <Icon src={home4Line} size={16} />
         </IconCircle>
         {summary}
-        <Icon src={chevDownSm} size={14} />
+        <Icon src={chevDownSm} size={14} className="icon-mono" />
       </button>
     </Dropdown>
   );

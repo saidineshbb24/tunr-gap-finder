@@ -9,7 +9,7 @@ type DeltaTone = "bad" | "good" | "neutral";
 const DELTA: Record<DeltaTone, string> = {
   bad: "bg-late-bg text-late",
   good: "bg-ok-bg text-ok",
-  neutral: "bg-[#f1f5f9] text-ink-3",
+  neutral: "bg-[#f1f5f9] text-ink-3 dark:bg-[#232735]",
 };
 
 function Delta({ text, tone }: { text: string; tone: DeltaTone }) {
@@ -48,7 +48,7 @@ function Tile({
       type="button"
       onClick={onClick}
       title={title}
-      className="flex min-w-0 flex-1 cursor-pointer flex-col gap-3.5 rounded-3xl bg-white py-5 pl-[22px] pr-5 text-left shadow-card transition hover:-translate-y-0.5"
+      className="flex min-w-0 flex-1 cursor-pointer flex-col gap-3.5 rounded-3xl bg-surface py-5 pl-[22px] pr-5 text-left shadow-card transition hover:-translate-y-0.5"
     >
       <div className="flex w-full items-start">
         <div className="flex min-w-0 flex-1 flex-col gap-2">

@@ -1,6 +1,7 @@
 import { lazy, Suspense, useCallback, useMemo, useState } from "react";
 import { Outlet } from "react-router-dom";
 import { AskContext, type AskState } from "../assistant/AskContext";
+import { AmbientBackdrop } from "./AmbientBackdrop";
 import { TopNav } from "./TopNav";
 
 // The drawer is not on screen until asked for, so load it lazily (performance rule 4).
@@ -34,6 +35,8 @@ export function AppShell() {
 
   return (
     <AskContext.Provider value={value}>
+      {/* One page background for every screen in the shell: slow drifting blue, pink and purple glow. */}
+      <AmbientBackdrop />
       <div className="mx-auto flex w-full max-w-[1440px] flex-col gap-5 px-8 pb-8 pt-6">
         <TopNav />
         <Outlet />

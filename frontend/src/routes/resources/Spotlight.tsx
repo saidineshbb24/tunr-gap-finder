@@ -17,7 +17,7 @@ export function Spotlight({ r, index, turnsHref }: { r: ResourceScore; index: nu
     <Card className="flex min-w-0 flex-col gap-5 px-6 py-[22px]">
       <div className="flex items-center gap-3.5">
         <span
-          className={cx("flex size-[52px] shrink-0 items-center justify-center rounded-full text-lg font-semibold text-white", index === 0 ? "bg-icon-gradient" : "bg-ink")}
+          className={cx("flex size-[52px] shrink-0 items-center justify-center rounded-full text-lg font-semibold text-white", index === 0 ? "bg-icon-gradient" : "bg-solid")}
           aria-hidden
         >
           {initials(r.resource_name)}
@@ -82,7 +82,7 @@ function LagTrack({ name, value, median }: { name: string; value: number | null;
         role="img"
         aria-label={`Assignment to start: ${name} ${value == null ? "no data" : `${value.toFixed(1)} days`}, step median ${median == null ? "no data" : `${median.toFixed(1)} days`}`}
       >
-        <div className="absolute inset-x-0 top-[26px] h-2.5 rounded-[5px] bg-[#f1f4f8]" />
+        <div className="absolute inset-x-0 top-[26px] h-2.5 rounded-[5px] bg-[#f1f4f8] dark:bg-track" />
         {over && (
           <div
             className="absolute top-[26px] h-2.5 rounded-[5px] bg-linear-to-r from-[#fecaca] to-[#ef4444d9]"
@@ -118,7 +118,7 @@ function LagTrack({ name, value, median }: { name: string; value: number | null;
 function Dot({ left, className }: { left: string; className: string }) {
   return (
     <span
-      className={cx("absolute top-[22px] size-[18px] -translate-x-1/2 rounded-full border-[3px] border-white shadow-[0_2px_6px_0_#0f172933]", className)}
+      className={cx("absolute top-[22px] size-[18px] -translate-x-1/2 rounded-full border-[3px] border-surface shadow-[0_2px_6px_0_#0f172933]", className)}
       style={{ left }}
     />
   );

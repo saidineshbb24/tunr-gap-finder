@@ -6,11 +6,11 @@ import { chipDays } from "./model";
 
 // Chip colours follow the shared component colours (theme/tokens.ts componentColor).
 const COMPONENT_CHIP: Record<ComponentOrCarried, string> = {
-  late_assignment: "bg-ink text-white",
+  late_assignment: "bg-solid text-white dark:bg-[#2b2552] dark:text-[#b9adff]",
   late_start: "bg-risk-bg text-risk",
   overrun: "bg-primary-100 text-primary-700",
-  other: "bg-[#f1f5f9] text-ink-3",
-  carried_over: "bg-[#f1f5f9] text-ink-3",
+  other: "bg-[#f1f5f9] text-ink-3 dark:bg-[#232735]",
+  carried_over: "bg-[#f1f5f9] text-ink-3 dark:bg-[#232735]",
 };
 
 export function Chip({ className, children }: { className?: string; children: ReactNode }) {
@@ -35,7 +35,7 @@ export function DataIncompleteChip() {
 const GAP_TONE = {
   late: "bg-late-bg text-late",
   predicted: "bg-risk-bg text-risk",
-  neutral: "bg-[#f1f5f9] text-ink-3",
+  neutral: "bg-[#f1f5f9] text-ink-3 dark:bg-[#232735]",
   ok: "bg-ok-bg text-ok",
 } as const;
 

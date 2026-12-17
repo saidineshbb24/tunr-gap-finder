@@ -12,7 +12,6 @@ import { nextStep } from "./turn-detail/model";
 import { OverrideModal } from "./turn-detail/OverrideModal";
 import { StepJourney } from "./turn-detail/StepJourney";
 import { StepsTable } from "./turn-detail/StepsTable";
-import { SummaryRow } from "./turn-detail/SummaryRow";
 import { TurnDetailSkeleton } from "./turn-detail/TurnDetailSkeleton";
 import { TurnHeader } from "./turn-detail/TurnHeader";
 import { TurnOverview } from "./turn-detail/TurnOverview";
@@ -93,7 +92,6 @@ export default function TurnDetail() {
     <div className="flex flex-col gap-5">
       <TurnHeader turn={turn} onSetPlanDate={open ? () => setEditing(open) : undefined} onWhy={showWhy} />
       <TurnOverview turn={turn} />
-      <SummaryRow turn={turn} />
       <StepJourney turn={turn} onSelectStep={selectStep} />
       <div className="flex items-start gap-4">
         <DaysLostCard turn={turn} onSelectStep={selectStep} />

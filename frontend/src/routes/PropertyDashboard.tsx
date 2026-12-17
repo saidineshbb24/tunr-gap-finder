@@ -1,12 +1,11 @@
 // S1 Property dashboard (TRD 11.2), built from Figma frame "04 · Property dashboard".
 import { useEffect, useRef, useState } from "react";
-import { useLocation, useSearchParams } from "react-router-dom";
+import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { useMoney } from "@/api/money";
 import { useProperties, usePropertySummary } from "@/api/property";
 import { DashboardSkeleton } from "@/components/loading/DashboardSkeleton";
-import { AmbientBackdrop } from "@/components/layout/AmbientBackdrop";
 import { ErrorState } from "@/components/ui/States";
-import { useFilters } from "@/hooks/useFilters";
+import { useFilterSearch, useFilters } from "@/hooks/useFilters";
 import type { Component, TurnStatus } from "@/types/common.type";
 import { ActionTable, type ActionTab } from "./property-dashboard/ActionTable";
 import { DaysLostPerMonth } from "./property-dashboard/DaysLostPerMonth";
@@ -23,6 +22,8 @@ export default function PropertyDashboard() {
   // Shares its cache with the Money screen. If it fails, the banner leaves the money figure out.
   const money = useMoney(filters);
   const { hash } = useLocation();
+  const navigate = useNavigate();
+  const keep = useFilterSearch();
   const tableRef = useRef<HTMLElement>(null);
   const [tab, setTab] = useState<ActionTab>("all");
   const [search, setSearch] = useState("");
@@ -54,7 +55,7 @@ export default function PropertyDashboard() {
   const s = summary.data;
   const propertyName = properties.data?.properties.find((p) => p.property_code === filters.property)?.name ?? filters.property;
 
-  // "Turns" in the nav and insight links land on #turns.
+  // Insight links land on #turns.
   useEffect(() => {
     if (hash === "#turns" && s) tableRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [hash, s]);
@@ -66,12 +67,7 @@ export default function PropertyDashboard() {
   };
 
   if (summary.isLoading)
-    return (
-      <>
-        <AmbientBackdrop />
-        <DashboardSkeleton />
-      </>
-    );
+    return <DashboardSkeleton />;
   if (summary.error || !s) return <ErrorState error={summary.error} onRetry={() => summary.refetch()} />;
 
   // The neighborhood list must not shrink when a neighborhood filter is applied.
@@ -79,8 +75,6 @@ export default function PropertyDashboard() {
 
   return (
     <>
-      {/* Slow drifting blue, pink and purple glow behind the page. */}
-      <AmbientBackdrop />
       <WelcomeBanner
         propertyName={propertyName}
         tiles={s.tiles}
@@ -88,7 +82,7 @@ export default function PropertyDashboard() {
         range={filters.range}
         lateSlipDays={money.data?.late_slip_days}
         rentPerDay={money.data?.rent_per_day}
-        onReviewAtRisk={() => showTable("at_risk")}
+        onReviewAtRisk={() => navigate(`/turns${keep ? `${keep}&` : "?"}status=attention`)}
       />
       <FilterRow neighborhoodNames={allNeighborhoods} search={search} onSearch={setSearch} />
       <KpiRow

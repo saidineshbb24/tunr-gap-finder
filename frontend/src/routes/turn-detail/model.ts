@@ -70,7 +70,7 @@ export function rootDays(turn: TurnDetail): number {
   return s ? ownDays(s) : 0;
 }
 
-/** "assigned, not started", "in progress", "offer pending" ... for the Next step card. */
+/** "assigned, not started", "in progress", "offer pending" ... for the Current step fact. */
 export function stepProgress(s: TurnStep): string {
   if (s.label === "Offer pending") return "offer pending";
   if (s.label === "Ready, not assigned") return "ready, not assigned";
@@ -134,6 +134,70 @@ export function explain(turn: TurnDetail): { summary: string; action: string | n
     );
   }
   return { summary: parts.join(" "), action: actionFor(turn) };
+}
+
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+/** "Jan 2024" from a wall date, without the browser time zone. */
+function monthOf(value: string | null | undefined): string | null {
+  const m = /^(\d{4})-(\d{2})/.exec(value ?? "");
+  return m ? `${MONTHS[Number(m[2]) - 1]} ${m[1]}` : null;
+}
+const turnsWord = (n: number) => `${n} ${n === 1 ? "turn" : "turns"}`;
+/** "it", "both", "all 3" or "2 of them", for "Final QA failed on ___". */
+const howMany = (k: number, n: number) => (k === n ? (n === 1 ? "it" : n === 2 ? "both" : `all ${n}`) : `${k} of them`);
+
+/**
+ * Text for the past turns card. It only restates the engine's unit history counts; nothing is estimated here.
+ * Returns null when the backend did not send a history, so the caller can fall back to explain().
+ */
+export function pastTurns(turn: TurnDetail): { summary: string; action: string | null; source: string } | null {
+  const h = turn.unit_history;
+  if (!h) return null;
+  if (h.past_turns === 0) {
+    return { summary: `This is the first turn we have for ${turn.unit_code}, so there are no past turns to compare it with.`, action: actionFor(turn), source: "No past turns for this unit" };
+  }
+  const n = h.past_turns;
+  const since = monthOf(h.since);
+  const parts: string[] = [`${turn.unit_code} has had ${turnsWord(n)}${since ? ` since ${since}` : ""}.`];
+
+  if (h.final_qa_failed_turns > 0) {
+    const each = h.final_qa_failed_turns > 1 ? " each time" : "";
+    const rework = h.final_qa_rework_days ? `, adding about ${days(h.final_qa_rework_days)} of rework${each}` : "";
+    parts.push(`Final QA failed on ${howMany(h.final_qa_failed_turns, n)}${rework}.`);
+  }
+  if (h.late_turns === 0) {
+    parts.push(n === 1 ? "That turn finished on plan." : "All of them finished on plan.");
+  } else {
+    const late = `${h.late_turns === n ? (n === 1 ? "It" : n === 2 ? "Both" : `All ${n}`) : `${h.late_turns} of the ${n}`} ran late`;
+    const root =
+      h.top_root_step && h.top_root_step_turns > 0
+        ? h.top_root_step_turns === h.late_turns
+          ? `, ${h.late_turns === 1 ? "at" : "each time at"} ${h.top_root_step}`
+          : `, most often at ${h.top_root_step} (${h.top_root_step_turns} times)`
+        : "";
+    parts.push(`${late}${root}.`);
+  }
+
+  return { summary: parts.join(" "), action: historyAction(turn) ?? actionFor(turn), source: `From this unit's ${turnsWord(n)} before this one` };
+}
+
+/** A next action that uses the history, only when it points at a step that is still ahead. */
+function historyAction(turn: TurnDetail): string | null {
+  const h = turn.unit_history;
+  if (!h || h.past_turns === 0) return null;
+  const open = (step: Step) => turn.steps.find((s) => s.step === step && s.state !== "completed");
+  const qa = open("Final QA");
+  if (qa && h.final_qa_failed_turns > 0) {
+    const who = qa.resource_name ? ` with ${qa.resource_name}` : "";
+    const record = h.past_turns === 1 ? "It failed last time" : `It failed on ${h.final_qa_failed_turns} of the last ${turnsWord(h.past_turns)}`;
+    return `Walk the home before booking Final QA${who}. ${record}.`;
+  }
+  const repeat = h.top_root_step ? open(h.top_root_step) : undefined;
+  if (repeat && h.top_root_step_turns >= 2) {
+    const who = repeat.resource_name ? ` with ${repeat.resource_name}` : "";
+    return `Check ${repeat.step} early${who}. It was the root step on ${h.top_root_step_turns} of this unit's past late turns.`;
+  }
+  return null;
 }
 
 function actionFor(turn: TurnDetail): string | null {

@@ -27,7 +27,7 @@ export function rankNeighborhoods(list: NeighborhoodDetail[], by: RankBy): Neigh
 
 function Chip({ label, value, selected }: { label: string; value: string; selected: boolean }) {
   return (
-    <span className={cx("inline-flex gap-1 rounded-full px-2 py-[3px] text-[11px]", selected ? "bg-white" : "bg-well")}>
+    <span className={cx("inline-flex gap-1 rounded-full px-2 py-[3px] text-[11px]", selected ? "bg-surface" : "bg-well")}>
       <span className="text-muted">{label}</span>
       <span className="font-semibold text-ink">{value}</span>
     </span>
@@ -47,7 +47,7 @@ function Item({ n, selected, propertyLatePct, onSelect }: { n: NeighborhoodDetai
       aria-pressed={selected}
       className={cx(
         "flex w-full cursor-pointer flex-col gap-3 rounded-[18px] px-4 py-3.5 text-left transition",
-        selected ? "border-[1.5px] border-[#93c5fd] bg-[#f5f8ff]" : "border border-line-soft bg-white hover:bg-well",
+        selected ? "border-[1.5px] border-[#93c5fd] bg-[#f5f8ff] dark:border-primary-300/60 dark:bg-[#1c2240]" : "border border-line-soft bg-surface hover:bg-well",
       )}
     >
       <div className="flex w-full items-center gap-3">
@@ -100,7 +100,7 @@ export function NeighborhoodList({
   propertyLatePct: number;
 }) {
   return (
-    <section className="flex w-full flex-col gap-2.5 rounded-3xl bg-white px-4 pb-4 pt-5 shadow-card lg:w-[400px] lg:shrink-0">
+    <section className="flex w-full flex-col gap-2.5 rounded-3xl bg-surface px-4 pb-4 pt-5 shadow-card lg:w-[400px] lg:shrink-0">
       <div className="flex items-center pb-1.5 pl-2 pr-1">
         <div className="flex min-w-0 flex-1 flex-col gap-[3px]">
           <h2 className="text-[15px] font-semibold text-ink">{RANK_TITLE[rankBy]}</h2>

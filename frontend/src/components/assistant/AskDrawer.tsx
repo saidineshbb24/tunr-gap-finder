@@ -158,7 +158,7 @@ export default function AskDrawer() {
         aria-labelledby="ask-title"
         inert={!open}
         className={cx(
-          "fixed bottom-4 right-4 top-4 z-[1001] flex w-[min(480px,calc(100vw-32px))] flex-col gap-[18px] rounded-[28px] bg-white p-6 shadow-[0px_24px_60px_-12px_#0f17292e] transition duration-200",
+          "fixed bottom-4 right-4 top-4 z-[1001] flex w-[min(480px,calc(100vw-32px))] flex-col gap-[18px] rounded-[28px] bg-surface p-6 shadow-[0px_24px_60px_-12px_#0f17292e] transition duration-200",
           open ? "translate-x-0 opacity-100" : "pointer-events-none translate-x-[calc(100%+32px)] opacity-0",
         )}
       >
@@ -269,7 +269,7 @@ function TurnView({ turn, onRetry, onOpenLink, busy }: { turn: Turn; onRetry: ()
               type="button"
               onClick={onRetry}
               disabled={busy}
-              className="cursor-pointer rounded-full border border-line bg-white px-3.5 py-[7px] text-xs font-semibold text-ink hover:bg-well disabled:cursor-not-allowed disabled:opacity-50"
+              className="cursor-pointer rounded-full border border-line bg-surface px-3.5 py-[7px] text-xs font-semibold text-ink hover:bg-well disabled:cursor-not-allowed disabled:opacity-50"
             >
               Try again
             </button>
@@ -277,7 +277,7 @@ function TurnView({ turn, onRetry, onOpenLink, busy }: { turn: Turn; onRetry: ()
               <button
                 type="button"
                 onClick={() => onOpenLink({ id: "fallback", label: "Open the screen", path: fallback })}
-                className="cursor-pointer rounded-full border border-primary-200 bg-white px-3.5 py-[7px] text-xs font-semibold text-primary hover:bg-primary-100/40"
+                className="cursor-pointer rounded-full border border-primary-200 bg-surface px-3.5 py-[7px] text-xs font-semibold text-primary hover:bg-primary-100/40"
               >
                 Open the screen that answers this
               </button>

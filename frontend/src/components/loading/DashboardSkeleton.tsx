@@ -9,11 +9,11 @@ import { useFilters } from "@/hooks/useFilters";
 
 /** One skeleton block. Size and rounding come from the caller, as in the Figma "Bone" layers. */
 function Bone({ className, height }: { className: string; height?: number }) {
-  return <div aria-hidden style={height ? { height } : undefined} className={cx("shrink-0 animate-pulse bg-linear-to-r from-[#e9edf3] via-[#f4f6fa] to-[#e9edf3]", className)} />;
+  return <div aria-hidden style={height ? { height } : undefined} className={cx("shrink-0 animate-pulse bg-linear-to-r from-[#e9edf3] via-[#f4f6fa] to-[#e9edf3] dark:from-[#1a1d28] dark:via-[#232735] dark:to-[#1a1d28]", className)} />;
 }
 
 function Panel({ className, children }: { className?: string; children: ReactNode }) {
-  return <div className={cx("overflow-hidden rounded-3xl bg-white", className)}>{children}</div>;
+  return <div className={cx("overflow-hidden rounded-3xl bg-surface", className)}>{children}</div>;
 }
 
 function KpiBone() {
@@ -127,7 +127,7 @@ export function DashboardSkeleton() {
       </Panel>
 
       {/* Loading toast */}
-      <div className="fixed bottom-6 left-1/2 z-40 flex -translate-x-1/2 items-center gap-3 rounded-full bg-ink py-3 pl-3.5 pr-5 shadow-[0_14px_30px_-8px_#0f172940]">
+      <div className="fixed bottom-6 left-1/2 z-40 flex -translate-x-1/2 items-center gap-3 rounded-full bg-solid py-3 pl-3.5 pr-5 shadow-[0_14px_30px_-8px_#0f172940]">
         <Icon src={toastSpinner} size={20} className="animate-spin" />
         <span className="whitespace-nowrap text-[13px] font-medium text-white">
           Updating {DEMO_MANAGER.propertyName} for Last {filters.range} days…
