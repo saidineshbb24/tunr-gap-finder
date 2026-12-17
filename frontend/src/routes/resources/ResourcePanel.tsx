@@ -64,14 +64,14 @@ function PanelBody({ d }: { d: ResourceDetail }) {
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
         <Metric label="Jobs completed" value={m.jobs_completed} note={`assigned on ${plural(m.turns, "turn")}`} />
         <Metric label="Completed on time" value={m.jobs_on_time} note={`${formatPct(m.on_time_pct)} of their jobs`} />
-        <Metric label="Late turns" value={m.late_turns} tone={m.late_turns ? "text-late" : undefined} note={m.late_turns ? `${m.late_turns_open} still open` : "none in this range"} />
+        <Metric label="Needs attention" value={m.late_turns} tone={m.late_turns ? "text-late" : undefined} note={m.late_turns ? `${m.late_turns_open} still open` : "none in this range"} />
         <Metric label="At-risk turns" value={m.at_risk_turns} tone={m.at_risk_turns ? "text-risk" : undefined} note={m.at_risk_turns ? "all still open" : "none right now"} />
       </div>
       {m.late_turns > 0 && (
         <p className="rounded-2xl bg-surface px-4 py-3 text-[13px] text-ink-2 shadow-card">
           {m.late_turns_root_step === 0
-            ? `They worked on ${plural(m.late_turns, "late turn")}, but their own step was never where the most days were lost.`
-            : `Their own step lost the most days in ${m.late_turns_root_step} of these ${plural(m.late_turns, "late turn")}.`}
+            ? `They worked on ${plural(m.late_turns, "turn that needed attention", "turns that needed attention")}, but their own step was never where the most days were lost.`
+            : `Their own step lost the most days in ${m.late_turns_root_step} of these ${plural(m.late_turns, "turn that needed attention", "turns that needed attention")}.`}
         </p>
       )}
 
@@ -185,10 +185,10 @@ function WorkTypes({ d }: { d: ResourceDetail }) {
 
 function Turns({ d }: { d: ResourceDetail }) {
   const keep = useFilterSearch();
-  if (d.turns.length === 0) return <p className="rounded-2xl bg-surface px-4 py-4 text-[13px] text-muted shadow-card">None of their turns are late or at risk.</p>;
+  if (d.turns.length === 0) return <p className="rounded-2xl bg-surface px-4 py-4 text-[13px] text-muted shadow-card">None of their turns need attention or are at risk.</p>;
   return (
     <section className="rounded-2xl bg-surface px-4 py-4 shadow-card">
-      <h3 className="text-sm font-semibold text-ink">Late and at-risk turns</h3>
+      <h3 className="text-sm font-semibold text-ink">Needs attention and at-risk turns</h3>
       <p className="pb-2 text-xs text-muted">Open turns first. Click one to see where its days went.</p>
       <ul>
         {d.turns.map((t) => (
