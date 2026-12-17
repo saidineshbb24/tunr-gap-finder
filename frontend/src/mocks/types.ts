@@ -52,3 +52,23 @@ export function asList(v: unknown): string[] {
   if (v == null || v === "") return [];
   return (Array.isArray(v) ? v : [v]).map(String);
 }
+
+/** The move-out range of a request, as the client sends it (`from` and `to`, both inclusive). */
+export interface MockRange {
+  from: string;
+  to: string;
+  /** Length in days, snapped to the nearest preset the mocks hold numbers for (7, 14, 30, 90, 180). */
+  days: 7 | 14 | 30 | 90 | 180;
+}
+
+const MOCK_PRESETS = [7, 14, 30, 90, 180] as const;
+
+/** Reads `from` and `to`; without them it is the last 90 days to the data date, as before ranges were mocked. */
+export function mockRange(query: Record<string, unknown>): MockRange {
+  const to = query.to ? String(query.to) : MOCK_AS_OF.slice(0, 10);
+  const len = query.from ? Math.round((Date.parse(to) - Date.parse(String(query.from))) / 86_400_000) + 1 : 90;
+  if (!Number.isFinite(len) || len < 1) throw new MockHttpError(400, "from must be on or before to", "BadRequest");
+  const days = MOCK_PRESETS.reduce((best, d) => (Math.abs(d - len) < Math.abs(best - len) ? d : best));
+  const from = query.from ? String(query.from) : new Date(Date.parse(to) - (len - 1) * 86_400_000).toISOString().slice(0, 10);
+  return { from, to, days };
+}

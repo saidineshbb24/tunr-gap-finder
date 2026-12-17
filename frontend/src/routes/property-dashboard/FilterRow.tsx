@@ -6,20 +6,19 @@ import chevDownSm from "@/assets/icons/chev-down-sm.svg";
 import filterIcon from "@/assets/icons/filter.svg";
 import homeOutline from "@/assets/icons/home-outline.svg";
 import pinIcon from "@/assets/icons/pin.svg";
-import searchIcon from "@/assets/icons/search.svg";
 import { cx } from "@/components/ui/cx";
 import { FilterChip } from "@/components/ui/FilterChip";
 import { Icon } from "@/components/ui/IconCircle";
-import { RANGE_PRESETS, type RangePreset, useFilters } from "@/hooks/useFilters";
+import { RANGE_LABEL, RANGE_PRESETS, type RangePreset, useFilters } from "@/hooks/useFilters";
 import { STEPS } from "@/types/common.type";
 
-export function FilterRow({ neighborhoodNames, search, onSearch }: { neighborhoodNames: string[]; search: string; onSearch: (s: string) => void }) {
+export function FilterRow({ neighborhoodNames }: { neighborhoodNames: string[] }) {
   const { filters, update, reset, activeCount } = useFilters();
-  // A 365-day range starts and ends on the same day of the year, so show years whenever the range crosses one.
+  // Show years whenever the range crosses one.
   const from = dayjs(filters.from);
   const to = dayjs(filters.to);
   const crossesYear = from.year() !== to.year();
-  const rangeLabel = `${from.format(crossesYear ? "D MMM YYYY" : "D MMM")} – ${to.format(crossesYear ? "D MMM YYYY" : "D MMM")}`;
+  const rangeLabel = `${RANGE_LABEL[filters.range].current} · ${from.format(crossesYear ? "D MMM YYYY" : "D MMM")} – ${to.format(crossesYear ? "D MMM YYYY" : "D MMM")}`;
   return (
     <div className="flex w-full flex-wrap items-center gap-2.5">
       <Dropdown
@@ -39,7 +38,7 @@ export function FilterRow({ neighborhoodNames, search, onSearch }: { neighborhoo
                       filters.range === d ? "border-primary bg-primary-100 text-primary" : "border-line text-ink-2 hover:bg-well",
                     )}
                   >
-                    Last {d} days
+                    {RANGE_LABEL[d].current}
                   </button>
                 ))}
               </div>
@@ -74,7 +73,7 @@ export function FilterRow({ neighborhoodNames, search, onSearch }: { neighborhoo
       <Dropdown
         trigger={["click"]}
         menu={{
-          items: RANGE_PRESETS.map((d) => ({ key: String(d), label: `Last ${d} days` })),
+          items: RANGE_PRESETS.map((d) => ({ key: String(d), label: `${RANGE_LABEL[d].current} (${dayjs(filters.dataDate).subtract(d - 1, "day").format("D MMM")} – ${dayjs(filters.dataDate).format("D MMM")})` })),
           selectable: true,
           selectedKeys: [String(filters.range)],
           onClick: ({ key }) => update({ range: Number(key) as RangePreset }),
@@ -88,18 +87,6 @@ export function FilterRow({ neighborhoodNames, search, onSearch }: { neighborhoo
         </button>
       </Dropdown>
       <FilterChip icon={homeOutline} label="Step" options={STEPS} value={filters.steps} onChange={(steps) => update({ steps })} />
-      <div className="min-w-px flex-1" />
-      <label className="flex h-10 w-[280px] shrink-0 items-center gap-2 rounded-full border border-line bg-surface px-3.5 focus-within:border-primary-300">
-        <Icon src={searchIcon} size={16} className="icon-mono" />
-        <input
-          type="search"
-          value={search}
-          onChange={(e) => onSearch(e.target.value)}
-          placeholder="Search unit, turn or resource"
-          aria-label="Search unit, turn or resource"
-          className="min-w-0 flex-1 bg-transparent text-[13px] text-ink outline-none placeholder:text-subtle"
-        />
-      </label>
     </div>
   );
 }

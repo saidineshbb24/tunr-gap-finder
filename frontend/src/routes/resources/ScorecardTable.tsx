@@ -58,7 +58,8 @@ export function ScorecardTable({ rows, toneOf, sort, onSort, onOpen, loading, em
       {
         key: "name",
         title: "Resource",
-        width: 274,
+        // Percent widths share any spare width across every column, so no single column soaks it up.
+        width: "20%",
         sorter: (a, b) => a.resource_name.localeCompare(b.resource_name),
         sortOrder: so("name"),
         render: (_, r) => {
@@ -76,11 +77,11 @@ export function ScorecardTable({ rows, toneOf, sort, onSort, onOpen, loading, em
           );
         },
       },
-      { key: "step", title: "Step", width: 142, dataIndex: "step", render: (s: string) => <span className="text-[13px] text-ink-2">{s}</span> },
+      { key: "step", title: "Step", width: "13%", dataIndex: "step", render: (s: string) => <span className="text-[13px] text-ink-2">{s}</span> },
       {
         key: "jobs",
         title: "Jobs",
-        width: 92,
+        width: "8%",
         sorter: (a, b) => a.jobs - b.jobs,
         sortOrder: so("jobs"),
         render: (_, r) => <span className="text-[13px] text-ink-2">{r.jobs}</span>,
@@ -88,7 +89,7 @@ export function ScorecardTable({ rows, toneOf, sort, onSort, onOpen, loading, em
       {
         key: "assign_to_start",
         title: "Assign → start",
-        width: 162,
+        width: "12%",
         sorter: (a, b, o) => num(a.p50_assign_to_start, o) - num(b.p50_assign_to_start, o),
         sortOrder: so("assign_to_start"),
         render: (_, r) => <Marked on={flags.startLag(r)} text={formatDays(r.p50_assign_to_start)} hint="Long start lag" />,
@@ -96,7 +97,7 @@ export function ScorecardTable({ rows, toneOf, sort, onSort, onOpen, loading, em
       {
         key: "start_to_finish",
         title: "Start → finish",
-        width: 162,
+        width: "12%",
         sorter: (a, b, o) => num(a.p50_start_to_finish, o) - num(b.p50_start_to_finish, o),
         sortOrder: so("start_to_finish"),
         render: (_, r) => (
@@ -108,7 +109,7 @@ export function ScorecardTable({ rows, toneOf, sort, onSort, onOpen, loading, em
       {
         key: "on_time",
         title: "On time",
-        width: 202,
+        width: "17%",
         sorter: (a, b, o) => num(a.on_time_pct, o) - num(b.on_time_pct, o),
         sortOrder: so("on_time"),
         render: (_, r) => {
@@ -127,6 +128,7 @@ export function ScorecardTable({ rows, toneOf, sort, onSort, onOpen, loading, em
       {
         key: "own_days",
         title: "Own days lost / job",
+        width: "18%",
         sorter: (a, b, o) => num(ownDaysPerJob(a), o) - num(ownDaysPerJob(b), o),
         sortOrder: so("own_days"),
         render: (_, r) => {

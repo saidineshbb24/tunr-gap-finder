@@ -29,8 +29,11 @@ function useHeight(min: number) {
   return [ref, h] as const;
 }
 
-/** Monthly bars on a recessive grid; the hovered (or largest) month is highlighted with its tooltip. */
-export function DaysLostPerMonth({ months }: { months: Month[] }) {
+/**
+ * Monthly bars on a recessive grid; the hovered (or largest) month is highlighted with its tooltip.
+ * Shows the calendar months the move-out range touches, so it follows the range picker like every other widget.
+ */
+export function DaysLostPerMonth({ months, rangeLabel }: { months: Month[]; rangeLabel: string }) {
   const peak = months.reduce((best, m, i) => (m.days > months[best].days ? i : best), 0);
   const [active, setActive] = useState<number | null>(null);
   const selected = active ?? peak;
@@ -46,7 +49,7 @@ export function DaysLostPerMonth({ months }: { months: Month[] }) {
         subtitle="Own days on the critical path, all steps"
         right={
           <span className="inline-flex items-center gap-2 rounded-full bg-canvas py-1.5 pl-4 pr-1.5 text-[13px] font-medium text-ink">
-            Last 6 months
+            {rangeLabel}
             <IconCircle size={28} variant="white">
               <Icon src={arrowDownS} size={15} className="icon-mono" />
             </IconCircle>

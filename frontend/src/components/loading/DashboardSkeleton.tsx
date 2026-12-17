@@ -5,7 +5,7 @@ import toastSpinner from "@/assets/loading/toast-spinner.svg";
 import { Icon } from "@/components/ui/IconCircle";
 import { cx } from "@/components/ui/cx";
 import { DEMO_MANAGER } from "@/config/demo";
-import { useFilters } from "@/hooks/useFilters";
+import { RANGE_LABEL, useFilters } from "@/hooks/useFilters";
 
 /** One skeleton block. Size and rounding come from the caller, as in the Figma "Bone" layers. */
 function Bone({ className, height }: { className: string; height?: number }) {
@@ -72,8 +72,6 @@ export function DashboardSkeleton() {
         <Bone className="h-10 w-[170px] rounded-full" />
         <Bone className="h-10 w-[200px] rounded-full" />
         <Bone className="h-10 w-[120px] rounded-full" />
-        <div className="flex-1" />
-        <Bone className="h-10 w-[280px] rounded-full" />
       </div>
 
       {/* KPI tiles */}
@@ -130,7 +128,7 @@ export function DashboardSkeleton() {
       <div className="fixed bottom-6 left-1/2 z-40 flex -translate-x-1/2 items-center gap-3 rounded-full bg-solid py-3 pl-3.5 pr-5 shadow-[0_14px_30px_-8px_#0f172940]">
         <Icon src={toastSpinner} size={20} className="animate-spin" />
         <span className="whitespace-nowrap text-[13px] font-medium text-white">
-          Updating {DEMO_MANAGER.propertyName} for Last {filters.range} days…
+          Updating {DEMO_MANAGER.propertyName} for {RANGE_LABEL[filters.range].current.toLowerCase()}…
         </span>
       </div>
     </div>

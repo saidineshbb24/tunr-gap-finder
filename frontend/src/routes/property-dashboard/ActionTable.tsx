@@ -1,6 +1,7 @@
 import { ConfigProvider, Dropdown, Table, type TableColumnsType } from "antd";
 import { type Ref, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
+import searchIcon from "@/assets/icons/search.svg";
 import { usePropertyTurns } from "@/api/property";
 import { useAsk } from "@/components/assistant/AskContext";
 import { Card, CardHeader } from "@/components/ui/Card";
@@ -16,7 +17,8 @@ import { COMPONENT_LABEL, STATUS_LABEL, formatDay, formatSlip, initials } from "
 import { turnReason } from "@/utils/turnReason";
 import { neighborhoodStyle } from "./neighborhoodStyle";
 
-/** Tabs by status. "late" is shown as "Needs attention". "attention" is kept only so old links (?status=attention) still open. */
+/** Tabs by status; "late" is shown as "Needs attention". "attention" is not a tab: it is the banner's view of every turn that needs
+ * action (needs attention or at risk), shown on the Turns screen as a removable chip. */
 export type ActionTab = "all" | "attention" | "late" | "at_risk" | "on_track";
 /** "action": the S1 action table (late and at risk only, F5). "active": every open turn, on the Turns screen. */
 export type TableScope = "action" | "active";
@@ -24,7 +26,7 @@ export type TableScope = "action" | "active";
 export const NEED_ACTION: TurnStatus[] = ["late", "at_risk"];
 /** Both tables now list every open turn under "All", on-track ones included. */
 const ALL_STATUS: Record<TableScope, TurnStatus[]> = { action: ["late", "at_risk", "on_track"], active: ["late", "at_risk", "on_track"] };
-const tabStatus = (tab: ActionTab, scope: TableScope): TurnStatus[] => (tab === "all" ? ALL_STATUS[scope] : tab === "attention" ? ["late"] : [tab]);
+const tabStatus = (tab: ActionTab, scope: TableScope): TurnStatus[] => (tab === "all" ? ALL_STATUS[scope] : tab === "attention" ? NEED_ACTION : [tab]);
 export const PAGE_SIZE = 20;
 /** Rows shown before "View all". */
 const PREVIEW_ROWS = 5;
@@ -94,7 +96,6 @@ interface Props {
   onTab: (t: ActionTab) => void;
   /** Fallback total before the list loads. */
   counts?: { late: number; at_risk: number };
-  search: string;
   /** Primary cause picked on "Where the days go" (TRD 11.2: click a bar filters by that component). */
   component: Component | null;
   onClearComponent: () => void;
@@ -107,9 +108,11 @@ interface Props {
 }
 
 /** Open turns that are late or at risk (TRD 11.2 action table, F5). Row click opens the turn detail. */
-export function ActionTable({ filters, tab, onTab, counts, search, component, onClearComponent, resourceId, onClearResource, scope = "action", className, ref }: Props & { ref?: Ref<HTMLElement> }) {
+export function ActionTable({ filters, tab, onTab, counts, component, onClearComponent, resourceId, onClearResource, scope = "action", className, ref }: Props & { ref?: Ref<HTMLElement> }) {
   const [page, setPage] = useState(1);
   const [expanded, setExpanded] = useState(false);
+  // Search narrows only this table, so it lives in the table header.
+  const [search, setSearch] = useState("");
   const navigate = useNavigate();
   const keep = useFilterSearch();
   const { reset } = useFilters();
@@ -136,6 +139,8 @@ export function ActionTable({ filters, tab, onTab, counts, search, component, on
     {
       title: "Unit",
       key: "unit",
+      // Percent widths share any spare width across every column, so no single column soaks it up.
+      width: "19%",
       render: (_, t) => {
         const s = neighborhoodStyle(t.neighborhood_name);
         return (
@@ -154,19 +159,19 @@ export function ActionTable({ filters, tab, onTab, counts, search, component, on
         );
       },
     },
-    { title: "Status", dataIndex: "status", width: 120, render: (s: TurnStatus) => <StatusChip status={s} /> },
+    { title: "Status", dataIndex: "status", width: "11%", render: (s: TurnStatus) => <StatusChip status={s} /> },
     {
       title: "Why",
       key: "why",
-      width: 260,
+      width: "22%",
       render: (_, t) => <span className="text-[13px] font-semibold text-ink">{turnReason(t)}</span>,
     },
-    { title: "Steps done", key: "steps", width: 160, render: (_, t) => <StepsMeter done={t.steps_done} total={t.steps_total} /> },
-    { title: "Resources", key: "resources", width: 120, render: (_, t) => <ResourceStack resources={t.resources} /> },
+    { title: "Steps done", key: "steps", width: "14%", render: (_, t) => <StepsMeter done={t.steps_done} total={t.steps_total} /> },
+    { title: "Resources", key: "resources", width: "13%", render: (_, t) => <ResourceStack resources={t.resources} /> },
     {
       title: "Ready by",
       key: "ready",
-      width: 110,
+      width: "11%",
       // Every row is an open turn, so the date is always a prediction (never an actual finish).
       render: (_, t) => (
         <span className="flex flex-col gap-0.5 whitespace-nowrap" title={`Planned move-in ready ${formatDay(t.planned_move_in_ready)}`}>
@@ -178,13 +183,13 @@ export function ActionTable({ filters, tab, onTab, counts, search, component, on
     {
       title: "Slip",
       dataIndex: "slip_days",
-      width: 92,
+      width: "10%",
       sorter: (a, b) => a.slip_days - b.slip_days,
       render: (d: number) => <span className={cx("text-sm font-semibold", d > 0 ? "text-late" : "text-ink")}>{formatSlip(d)}</span>,
     },
     {
       key: "menu",
-      width: 40,
+      width: 48,
       render: (_, t) => (
         <span onClick={(e) => e.stopPropagation()}>
           <Dropdown
@@ -212,20 +217,21 @@ export function ActionTable({ filters, tab, onTab, counts, search, component, on
         className="pb-3 pl-3 pr-2"
         title={active ? "Active turns" : "Turns that need action"}
         subtitle={
-          (component || resourceId) && !search.trim() ? (
+          (component || resourceId || (active && tab === "attention")) && !search.trim() ? (
             <span className="inline-flex flex-wrap items-center gap-2">
+              {active && tab === "attention" && <FilterTag label="Needs attention or at risk" onClear={() => onTab("late")} />}
               {component && <FilterTag label={`Primary cause: ${COMPONENT_LABEL[component]}`} onClear={onClearComponent} />}
               {resourceId && <FilterTag label={`Resource: ${resourceId}`} onClear={onClearResource} />}
             </span>
           ) : (
-            tab === "all" ? "Every open turn, sorted by slip" : `${STATUS_LABEL[tab === "attention" ? "late" : tab]}, sorted by slip`
+            tab === "all" ? "Every open turn, sorted by slip" : `${tab === "attention" ? "Needs attention or at risk" : STATUS_LABEL[tab]}, sorted by slip`
           )
         }
         right={
-          !active && (
-            <span className="flex flex-wrap items-center justify-end gap-2">
-              {/* Frame 04 tabs. Only the active tab shows a count: it is this table's own total (open turns), which can differ
-                  from the KPI tiles, where late also counts finished turns. The Turns screen has its own tabs in its header. */}
+          <span className="flex flex-wrap items-center justify-end gap-2">
+            {/* Frame 04 tabs. Only the active tab shows a count: it is this table's own total (open turns), which can differ
+                from the KPI tiles, where late also counts finished turns. The Turns screen has its own tabs in its header. */}
+            {!active && (
               <SegmentedTabs<ActionTab>
                 ariaLabel="Show turns by status"
                 value={tab}
@@ -235,16 +241,28 @@ export function ActionTable({ filters, tab, onTab, counts, search, component, on
                   label: `${k === "all" ? "All" : STATUS_LABEL[k]}${k === tab && q.data ? ` ${q.data.pagination.total}` : ""}`,
                 }))}
               />
-              {!filtered && total > PREVIEW_ROWS && (
-                <button type="button" onClick={() => setExpanded((e) => !e)} className="inline-flex cursor-pointer items-center gap-2 rounded-full px-3 py-2 text-sm font-medium text-ink-2 hover:bg-well focus-visible:outline-2 focus-visible:outline-primary">
-                  {expanded ? "Show fewer" : `View all ${total}`}
-                  <span aria-hidden className={cx("transition-transform", expanded && "-rotate-90")}>
-                    →
-                  </span>
-                </button>
-              )}
-            </span>
-          )
+            )}
+            {/* Search narrows only this table, so it lives in the table header. */}
+            <label className="flex h-10 w-[280px] items-center gap-2 rounded-full border border-line bg-surface px-3.5 focus-within:border-primary-300">
+              <Icon src={searchIcon} size={16} className="icon-mono" />
+              <input
+                type="search"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                placeholder="Search unit, turn or resource"
+                aria-label="Search unit, turn or resource"
+                className="min-w-0 flex-1 bg-transparent text-[13px] text-ink outline-none placeholder:text-subtle"
+              />
+            </label>
+            {!active && !filtered && total > PREVIEW_ROWS && (
+              <button type="button" onClick={() => setExpanded((e) => !e)} className="inline-flex cursor-pointer items-center gap-2 rounded-full px-3 py-2 text-sm font-medium text-ink-2 hover:bg-well focus-visible:outline-2 focus-visible:outline-primary">
+                {expanded ? "Show fewer" : `View all ${total}`}
+                <span aria-hidden className={cx("transition-transform", expanded && "-rotate-90")}>
+                  →
+                </span>
+              </button>
+            )}
+          </span>
         }
       />
       {q.error ? (

@@ -6,12 +6,22 @@ import { STEPS, type Step } from "@/types/common.type";
 
 // Global filters live in the URL so a view can be shared and survives drill-down and back (TRD 11.1).
 
-export const RANGE_PRESETS = [90, 180, 365] as const;
+export const RANGE_PRESETS = [7, 14, 30, 90, 180] as const;
 export type RangePreset = (typeof RANGE_PRESETS)[number];
+
+/** What each preset is called on screen ("Last week"), and the equal range before it that deltas compare with. */
+export const RANGE_LABEL: Record<RangePreset, { current: string; previous: string }> = {
+  7: { current: "Last week", previous: "Previous week" },
+  14: { current: "Last 2 weeks", previous: "Previous 2 weeks" },
+  30: { current: "Last month", previous: "Previous month" },
+  90: { current: "Last 3 months", previous: "Previous 3 months" },
+  180: { current: "Last 6 months", previous: "Previous 6 months" },
+};
 
 export const DEFAULT_PROPERTY = "BUCK01";
 /** Fallback data date, used only until /properties answers with the real `as_of` (TRD 10, A8). */
 export const DATA_DATE = "2026-12-16";
+/** 3 months: a turn takes about 3 weeks, so shorter ranges by move-out have few late or completed turns (TRD R12). */
 export const DEFAULT_RANGE: RangePreset = 90;
 
 export interface Filters {
@@ -19,6 +29,9 @@ export interface Filters {
   range: RangePreset;
   from: string;
   to: string;
+  /** The equal range just before `from`, which the tile deltas compare with (TRD 11.2, Average slip). */
+  prevFrom: string;
+  prevTo: string;
   neighborhoods: string[];
   steps: Step[];
   /** The data date the range ends on: `as_of` from /properties. */
@@ -36,9 +49,12 @@ export function useFilters() {
     const raw = Number(params.get("range"));
     const range = (RANGE_PRESETS as readonly number[]).includes(raw) ? (raw as RangePreset) : DEFAULT_RANGE;
     const to = dataDate;
-    const from = dayjs(to).subtract(range, "day").format("YYYY-MM-DD");
+    // Both ends are inclusive, so "Last week" is exactly 7 days ending on the data date.
+    const from = dayjs(to).subtract(range - 1, "day").format("YYYY-MM-DD");
     const steps = params.getAll("step").filter((s): s is Step => (STEPS as string[]).includes(s));
-    return { property: params.get("property") ?? DEFAULT_PROPERTY, range, from, to, neighborhoods: params.getAll("neighborhood"), steps, dataDate, ready: !!asOf };
+    const prevTo = dayjs(from).subtract(1, "day").format("YYYY-MM-DD");
+    const prevFrom = dayjs(prevTo).subtract(range - 1, "day").format("YYYY-MM-DD");
+    return { property: params.get("property") ?? DEFAULT_PROPERTY, range, from, to, prevFrom, prevTo, neighborhoods: params.getAll("neighborhood"), steps, dataDate, ready: !!asOf };
   }, [params, dataDate, asOf]);
 
   const update = useCallback(
