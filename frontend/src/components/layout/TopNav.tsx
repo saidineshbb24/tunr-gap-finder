@@ -59,7 +59,8 @@ export function TopNav() {
         <span className="text-[17px] font-semibold text-ink sm:text-[19px]">Turn Gap Finder</span>
       </NavLink>
       <div className="hidden min-w-px flex-1 md:block" />
-      <div className="order-last w-full overflow-x-auto md:order-none md:w-auto">
+      {/* Phones: the tabs scroll sideways, with no visible scrollbar. Desktop: no clipping, so the sliding pill never shows one. */}
+      <div className="order-last w-full overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden md:order-none md:w-auto md:overflow-visible">
       <SegmentedTabs
         tone="primary"
         ariaLabel="Screens"

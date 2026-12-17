@@ -8,11 +8,11 @@ import { formatPct } from "@/utils/format";
 import { pinStyle } from "./pinStyle";
 
 export type RankBy = "rate" | "days" | "late";
-export const RANK_LABEL: Record<RankBy, string> = { rate: "Rate", days: "Days lost", late: "Late %" };
+export const RANK_LABEL: Record<RankBy, string> = { rate: "Rate", days: "Days lost", late: "Needs attention %" };
 const RANK_TITLE: Record<RankBy, string> = {
   rate: "Ranked by days lost per 100 units",
   days: "Ranked by days lost",
-  late: "Ranked by late turns",
+  late: "Ranked by turns needing attention",
 };
 
 /** Days lost per 100 units; computed when the backend leaves it out. */
@@ -68,8 +68,8 @@ function Item({ n, selected, propertyLatePct, onSelect }: { n: NeighborhoodDetai
         </div>
       </div>
       <div className="flex w-full items-center gap-2.5">
-        <span className="text-xs text-muted">Late</span>
-        <span className="relative h-1.5 min-w-0 flex-1 overflow-hidden rounded-[3px] bg-track" role="meter" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(pct * 100)} aria-label={`Late ${formatPct(n.late_pct)}`}>
+        <span className="text-xs text-muted">Needs attention</span>
+        <span className="relative h-1.5 min-w-0 flex-1 overflow-hidden rounded-[3px] bg-track" role="meter" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(pct * 100)} aria-label={`Needs attention ${formatPct(n.late_pct)}`}>
           <span className={cx("absolute inset-y-0 left-0 rounded-[3px]", hot ? "bg-late" : "bg-subtle")} style={{ width: `${pct * 100}%` }} />
         </span>
         <span className={cx("text-xs font-semibold", hot ? "text-late" : "text-ink-2")}>{formatPct(n.late_pct)}</span>

@@ -48,7 +48,7 @@ export function MoneyHero({
           <Pill value={`$${rent}`} label="per day" />
           {lateTurns != null && (
             <span className="text-[13px] text-muted">
-              across {lateTurns} late {lateTurns === 1 ? "turn" : "turns"}
+              across {lateTurns} {lateTurns === 1 ? "turn" : "turns"} that needed attention
             </span>
           )}
         </div>

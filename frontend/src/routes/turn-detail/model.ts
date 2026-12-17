@@ -212,7 +212,7 @@ function historyAction(turn: TurnDetail): string | null {
   const repeat = h.top_root_step ? open(h.top_root_step) : undefined;
   if (repeat && h.top_root_step_turns >= 2) {
     const who = repeat.resource_name ? ` with ${repeat.resource_name}` : "";
-    return `Check ${repeat.step} early${who}. It was the root step on ${h.top_root_step_turns} of this unit's past late turns.`;
+    return `Check ${repeat.step} early${who}. It was the root step on ${h.top_root_step_turns} of this unit's past turns that needed attention.`;
   }
   return null;
 }

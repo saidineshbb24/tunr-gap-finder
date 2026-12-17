@@ -16,14 +16,15 @@ import { COMPONENT_LABEL, STATUS_LABEL, formatDay, formatSlip, initials } from "
 import { turnReason } from "@/utils/turnReason";
 import { neighborhoodStyle } from "./neighborhoodStyle";
 
-/** "attention": late and at risk together, the turns that need the manager. */
+/** Tabs by status. "late" is shown as "Needs attention". "attention" is kept only so old links (?status=attention) still open. */
 export type ActionTab = "all" | "attention" | "late" | "at_risk" | "on_track";
 /** "action": the S1 action table (late and at risk only, F5). "active": every open turn, on the Turns screen. */
 export type TableScope = "action" | "active";
-const ALL_STATUS: Record<TableScope, TurnStatus[]> = { action: ["late", "at_risk"], active: ["late", "at_risk", "on_track"] };
-const tabStatus = (tab: ActionTab, scope: TableScope): TurnStatus[] => (tab === "all" ? ALL_STATUS[scope] : tab === "attention" ? ALL_STATUS.action : [tab]);
-/** Statuses behind the dashboard's three tabs; the dashboard also asks for them to count the turns that need action. */
-export const TAB_STATUS: Record<"all" | "late" | "at_risk", TurnStatus[]> = { all: ["late", "at_risk"], late: ["late"], at_risk: ["at_risk"] };
+/** Turns that need action: past plan or predicted to be. The banner counts these. */
+export const NEED_ACTION: TurnStatus[] = ["late", "at_risk"];
+/** Both tables now list every open turn under "All", on-track ones included. */
+const ALL_STATUS: Record<TableScope, TurnStatus[]> = { action: ["late", "at_risk", "on_track"], active: ["late", "at_risk", "on_track"] };
+const tabStatus = (tab: ActionTab, scope: TableScope): TurnStatus[] => (tab === "all" ? ALL_STATUS[scope] : tab === "attention" ? ["late"] : [tab]);
 export const PAGE_SIZE = 20;
 /** Rows shown before "View all". */
 const PREVIEW_ROWS = 5;
@@ -117,7 +118,8 @@ export function ActionTable({ filters, tab, onTab, counts, search, component, on
 
   const open = (t: TurnListItem) => navigate(`/turns/${encodeURIComponent(t.turn_id)}${keep}`);
   const active = scope === "active";
-  const filtered = tab !== "all" || !!component || !!resourceId || !!search.trim();
+  // A tab is a view, not a filter: every tab shows the short preview and "View all". Only a cause, resource or search narrows it.
+  const filtered = !!component || !!resourceId || !!search.trim();
   // The Turns screen is the full list, so it never shows the five-row preview.
   const showAll = active || expanded || filtered;
 
@@ -216,7 +218,7 @@ export function ActionTable({ filters, tab, onTab, counts, search, component, on
               {resourceId && <FilterTag label={`Resource: ${resourceId}`} onClear={onClearResource} />}
             </span>
           ) : (
-            active ? "Late, at risk and on track, sorted by slip" : "Late and at-risk, sorted by slip"
+            tab === "all" ? "Every open turn, sorted by slip" : `${STATUS_LABEL[tab === "attention" ? "late" : tab]}, sorted by slip`
           )
         }
         right={
@@ -228,7 +230,7 @@ export function ActionTable({ filters, tab, onTab, counts, search, component, on
                 ariaLabel="Show turns by status"
                 value={tab}
                 onChange={onTab}
-                options={(["all", "late", "at_risk"] as const).map((k) => ({
+                options={(["late", "at_risk", "on_track", "all"] as const).map((k) => ({
                   key: k,
                   label: `${k === "all" ? "All" : STATUS_LABEL[k]}${k === tab && q.data ? ` ${q.data.pagination.total}` : ""}`,
                 }))}

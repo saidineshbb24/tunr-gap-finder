@@ -69,7 +69,7 @@ export function NeighborhoodDetailCard({
 
       <div className="grid w-full grid-cols-2 gap-3 md:grid-cols-4">
         <Stat hero label="Days lost" value={n.days_lost} meta={rate != null ? `per 100 units: ${Math.round(rate)}` : " "} />
-        <Stat label="Late turns" value={formatPct(n.late_pct)} meta={n.late != null && n.turns_in_range != null ? `${n.late} of ${n.turns_in_range} in range` : " "} />
+        <Stat label="Needs attention" value={formatPct(n.late_pct)} meta={n.late != null && n.turns_in_range != null ? `${n.late} of ${n.turns_in_range} in range` : " "} />
         <Stat label="At risk now" value={n.at_risk} meta={n.at_risk_units.length ? n.at_risk_units.join(", ") : "None"} />
         <Stat
           label="Average slip"

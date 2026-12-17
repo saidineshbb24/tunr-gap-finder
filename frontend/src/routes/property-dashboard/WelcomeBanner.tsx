@@ -67,9 +67,12 @@ export function WelcomeBanner({
     : needYou == null
       ? "Checking your turns…"
       : needYou === 0
-        ? "No turns need your attention right now."
-        : `${count(needYou, "turn needs", "turns need")} your attention.`;
-  const parts = [tiles.late > 0 && `${tiles.late} late`, tiles.at_risk > 0 && `${tiles.at_risk} at risk`].filter(Boolean);
+        ? "No turns need action right now."
+        : `${count(needYou, "turn needs", "turns need")} action.`;
+  // Open turns only, so the parts add up to the headline: at risk is always an open turn, and the rest of the turns that need
+  // action are the open ones past their plan (the "Needs attention" status). tiles.late also counts finished turns.
+  const openAttention = needYou != null ? Math.max(0, needYou - tiles.at_risk) : 0;
+  const parts = [openAttention > 0 && `${openAttention} ${openAttention === 1 ? "needs" : "need"} attention`, tiles.at_risk > 0 && `${tiles.at_risk} at risk`].filter(Boolean);
   const summary =
     needYou != null && needYou > 0 && parts.length > 0
       ? `${parts.join(" and ")}, pushing move-in ready past plan.`

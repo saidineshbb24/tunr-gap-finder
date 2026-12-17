@@ -7,7 +7,7 @@ import { DashboardSkeleton } from "@/components/loading/DashboardSkeleton";
 import { ErrorState } from "@/components/ui/States";
 import { useFilterSearch, useFilters } from "@/hooks/useFilters";
 import type { Component, TurnStatus } from "@/types/common.type";
-import { ActionTable, type ActionTab, PAGE_SIZE, TAB_STATUS } from "./property-dashboard/ActionTable";
+import { ActionTable, type ActionTab, NEED_ACTION, PAGE_SIZE } from "./property-dashboard/ActionTable";
 import { DaysLostPerMonth } from "./property-dashboard/DaysLostPerMonth";
 import { FilterRow } from "./property-dashboard/FilterRow";
 import { KpiRow } from "./property-dashboard/KpiRow";
@@ -22,12 +22,12 @@ export default function PropertyDashboard() {
   // Shares its cache with the Money screen. If it fails, the banner leaves the money figure out.
   const money = useMoney(filters);
   // The same query (and cache entry) as the action table's first page with no tab or filter, so no extra request.
-  const needAction = usePropertyTurns(filters, { status: TAB_STATUS.all, openOnly: true, sort: "slip_desc", page: 1, size: PAGE_SIZE });
+  const needAction = usePropertyTurns(filters, { status: NEED_ACTION, openOnly: true, sort: "slip_desc", page: 1, size: PAGE_SIZE });
   const { hash } = useLocation();
   const navigate = useNavigate();
   const keep = useFilterSearch();
   const tableRef = useRef<HTMLElement>(null);
-  const [tab, setTab] = useState<ActionTab>("all");
+  const [tab, setTab] = useState<ActionTab>("late"); // "Needs attention" first
   const [search, setSearch] = useState("");
   const [params, setParams] = useSearchParams();
   // Component comes from the URL so insight links ("?component=overrun") land on the filtered table.
@@ -91,7 +91,7 @@ export default function PropertyDashboard() {
         rentPerDay={money.data?.rent_per_day}
         needAction={needAction.data?.pagination.total}
         needActionFailed={needAction.isError && !needAction.data}
-        onReviewAtRisk={() => navigate(`/turns${keep ? `${keep}&` : "?"}status=attention`)}
+        onReviewAtRisk={() => navigate(`/turns${keep ? `${keep}&` : "?"}status=at_risk`)}
       />
       <FilterRow neighborhoodNames={allNeighborhoods} search={search} onSearch={setSearch} />
       <KpiRow

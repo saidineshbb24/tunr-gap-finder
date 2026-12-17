@@ -255,7 +255,7 @@ export function MoveInCalendar({ filters }: { filters: Filters }) {
           <div className="flex gap-5 text-[13px] text-ink-3">
             {(
               [
-                ["Late", "bg-late"],
+                ["Needs attention", "bg-late"],
                 ["At risk", "bg-amber"],
                 ["On track", "bg-ok"],
               ] as const
