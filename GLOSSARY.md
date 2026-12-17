@@ -23,7 +23,7 @@ Everything that happens to one home between one family moving out and the next m
 _Avoid_: make-ready (only the work part of a turn), job, vacancy
 
 **Step**:
-One stage of the work in a turn: Inspection, Repairs, Paint, Flooring, Cleaning or Final QA.
+One stage of the work in a turn. Every kind of work order is its own step: Inspection, Repairs, Paint, Flooring, Cleaning, Pest Control, Grounds, Re-Key, Preventative Maintenance, In-House Punch and Final QA. Inspection is first and Final QA is last; the work between happens one after another in the order it actually happened.
 _Avoid_: task, phase, work order (a work order is how a step is recorded, not the step itself)
 
 **Attempt**:
@@ -39,7 +39,7 @@ The day the previous family leaves; the moment a turn begins.
 _Avoid_: vacate date, start date
 
 **Move-in ready**:
-The moment Final QA passes and the home can be handed to the next family.
+The moment a Final QA walk is completed and passed, so the home can be handed to the next family. Follow-up work after a failed walk never sets it; only a completed walk does.
 _Avoid_: ready, complete, done (ambiguous without "move-in")
 
 **Ready time**:
@@ -81,7 +81,7 @@ How many days later (or earlier) a step finished than its planned finish.
 _Avoid_: delay (used loosely for any lateness), variance
 
 **Slip**:
-How many days later a whole turn becomes move-in ready than planned.
+How many days later a whole turn becomes move-in ready than planned. The plan includes the plan allowance.
 _Avoid_: turn gap, overall delay
 
 **Late turn**:
@@ -123,11 +123,11 @@ Days a step gives back by going faster than usual, shown as a negative component
 _Avoid_: savings, gain
 
 **Primary cause**:
-The largest of a step's own components (late assignment, late start or overrun).
+The largest of a step's own components (late assignment, late start or overrun), named only when more than 2 hours of working time were lost.
 _Avoid_: root cause (that is the root step)
 
 **Root step**:
-The step that lost the most days of its own in a turn; the earliest step wins a tie.
+The step that lost the most days of its own in a turn, and more than 2 hours of working time; the earliest step wins a tie.
 _Avoid_: source step, culprit, first lost step
 
 **Insight**:
@@ -137,3 +137,11 @@ _Avoid_: alert, AI insight (insights are rules, not AI)
 **Cause catalogue**:
 The full list of known reasons a turn can be late, including ones the data cannot show yet.
 _Avoid_: cause list, taxonomy
+
+**Plan allowance**:
+The extra working days added to a turn's chain of step plans, so that about two thirds of past turns finish within plan. It is the P67 of past turns' (actual length / chain length) for the same property and bedroom band, times this turn's chain length, less the chain. It is shown as a recovered bar in the days-lost breakdown.
+_Avoid_: buffer (D35 dropped per-step buffers), padding, contingency
+
+**Rework**:
+Work created after a failed Final QA walk started, to fix the failed items. It adds days to the Final QA step and shows as detail rows, but it never finishes the step. A new Final QA walk is a retry, not rework.
+_Avoid_: retry step, punch list (one kind of rework), follow-up

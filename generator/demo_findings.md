@@ -1,6 +1,6 @@
 # Demo findings the app should surface
 
-Built against TRD 0.1 (draft). Each finding is reproducible from the **source tables only** (no `ground_truth`), which is what the app has too. Expected values are for the default run (`--seed 42`, 36 months, approved calibration file), property BUCK01. The same seed gives the same numbers.
+Built against TRD 1.0. Each finding is reproducible from the **source tables only** (no `ground_truth`), which is what the app has too. Expected values are for the default run (`--seed 42`, 36 months, approved calibration file), property BUCK01. The same seed gives the same numbers.
 
 Load first: `psql "$DATABASE_URL" -f schema.sql -f load.psql -f schema_fks.sql` (from the output folder). Queries are PostgreSQL. Set the property and its time zone once per psql session; every query below uses them:
 
@@ -9,7 +9,7 @@ Load first: `psql "$DATABASE_URL" -f schema.sql -f load.psql -f schema_fks.sql` 
 \set tz America/Denver
 ```
 
-Shared fragment used below: the step comes from `service_appointments.work_type` (decision D8): `Final Move Out Inspection` is Inspection, `COM-Flooring` is Flooring, `Make Ready Cleaning` is Cleaning, `Final Walk Through` is Final QA. Ignore `status = 'Canceled'`.
+Shared fragment used below: the step comes from `service_appointments.work_type` (decision D8): `Unit Turn Inspection` is Inspection, `COM Flooring` is Flooring, `COM Cleaning` is Cleaning, `Final QA Walk` is Final QA. `Pre Move Out Inspection` and `Final Move Out Inspection` happen before move-out and are not steps. Ignore `status = 'Canceled'`.
 
 ## 1. The problem neighborhood's flooring runs about twice as long
 Planted: one problem neighborhood per property has flooring overruns of 2 to 5 days (`synthetic_overlay`). At BUCK01 it is Lakeside.
@@ -18,11 +18,11 @@ Planted: one problem neighborhood per property has flooring overruns of 2 to 5 d
 SELECT u.neighborhood_name, count(*) AS jobs,
        round(avg(extract(epoch FROM sa.actual_end - sa.actual_start) / 86400)::numeric, 1) AS avg_days
 FROM service_appointments sa JOIN unit u USING (unit_hmy)
-WHERE sa.property_code = :'prop' AND sa.work_type = 'COM-Flooring'
+WHERE sa.property_code = :'prop' AND sa.work_type = 'COM Flooring'
   AND sa.status = 'Completed' AND sa.actual_end IS NOT NULL
 GROUP BY 1 ORDER BY 3 DESC;
 ```
-Expect (BUCK01): Lakeside 7.2 days over 75 jobs, the other three neighborhoods 3.2 to 3.6. In the app: S2, the problem neighborhood's row, top component Overrun on Flooring.
+Expect (BUCK01): Lakeside 6.8 days over 116 jobs, the other three neighborhoods 2.4 to 3.0. In the app: S2, the problem neighborhood's row, top component Overrun on Flooring.
 
 ## 2. Summit Floors offers fail far more often than any other vendor
 Planted: Summit Floors is slow to accept offers (rejected or expired, then reassigned) and takes 3 to 5 days to be assigned.
@@ -35,7 +35,7 @@ FROM com_schedules cs JOIN resource r USING (resource_id)
 WHERE r.resource_type = 'external'
 GROUP BY 1 ORDER BY pct DESC;
 ```
-Expect: Summit Floors 23.2% (19 of 82), every other vendor 0.8% to 5.0%. Rejected and expired rows are kept with `is_deleted = true`. The late assignment component on Flooring is largest for Summit on S4.
+Expect: Summit Floors 23.9% (39 of 163), every other vendor 2.0% to 6.4%. Rejected and expired rows are kept with `is_deleted = true`. In the app: S4, Summit Floors has the worst Offer acceptance (D33). Its pending-offer days are manager-owned (D23), so they do not count in its own days lost.
 
 ## 3. One technician is slow to start inspections
 Planted: at BUCK01, Dan Whitfield picks up inspections 2 to 4 days late. Each property has one such technician.
@@ -47,11 +47,11 @@ SELECT r.name, count(*) AS inspections,
 FROM service_appointments sa
 JOIN com_schedules cs ON cs.service_appointment_id = sa.service_appointment_id AND NOT cs.is_deleted
 JOIN resource r ON r.resource_id = cs.resource_id
-WHERE sa.property_code = :'prop' AND sa.work_type = 'Final Move Out Inspection'
+WHERE sa.property_code = :'prop' AND sa.work_type = 'Unit Turn Inspection'
   AND sa.status = 'Completed'
 GROUP BY 1 ORDER BY 3 DESC;
 ```
-Expect (BUCK01): Dan Whitfield 2.77 days over 39 inspections, the other five technicians 0.28 to 0.78.
+Expect (BUCK01): Dan Whitfield 2.97 days over 29 inspections, the other five technicians 0.32 to 0.52.
 
 ## 4. Cycle time is longest from August
 From the real calibration: cycle time is shortest in Jun and Jul and longest Aug to Nov, even though volume peaks in Jun and Jul. No summer crunch is modelled.
@@ -60,14 +60,14 @@ From the real calibration: cycle time is shortest in Jun and Jul and longest Aug
 WITH qa AS (
   SELECT unit_hmy, move_out_date, max(actual_end) AS passed
   FROM service_appointments
-  WHERE property_code = :'prop' AND work_type = 'Final Walk Through'
+  WHERE property_code = :'prop' AND work_type = 'Final QA Walk'
     AND status = 'Completed' AND actual_end IS NOT NULL
   GROUP BY 1, 2)
 SELECT extract(month FROM move_out_date) AS month, count(*) AS turns,
        round(avg(extract(epoch FROM (passed AT TIME ZONE :'tz') - (move_out_date + time '08:00')) / 86400)::numeric, 1) AS avg_days
 FROM qa GROUP BY 1 ORDER BY 1;
 ```
-Expect (BUCK01): Jul 14.3 days, Aug 22.1, Sep 20.8, Oct 20.7. Turn counts per month peak in Jun and Jul.
+Expect (BUCK01): Jul 15.3 days, Aug 18.1, Sep 19.8, Oct 19.4. Turn counts per month peak in Jun and Jul.
 
 ## 5. BrightPath Cleaning has a heavier tail than SparkleCo
 Planted: BrightPath cleaning overruns about 40% of the time. The typical job is only slightly longer, but long jobs are more common. Cleaning is split 50/50 between the two vendors.
@@ -79,11 +79,11 @@ SELECT r.name, count(*) AS jobs,
 FROM service_appointments sa
 JOIN com_schedules cs ON cs.service_appointment_id = sa.service_appointment_id AND NOT cs.is_deleted
 JOIN resource r ON r.resource_id = cs.resource_id
-WHERE sa.property_code = :'prop' AND sa.work_type = 'Make Ready Cleaning'
+WHERE sa.property_code = :'prop' AND sa.work_type = 'COM Cleaning'
   AND sa.status = 'Completed' AND sa.actual_end IS NOT NULL
 GROUP BY 1 ORDER BY 3 DESC;
 ```
-Expect (BUCK01): BrightPath 187 jobs, 15.0% over 4 days, P90 4.8 days; SparkleCo 207 jobs, 7.7% over 4 days, P90 3.8 days. Show it as a spread (O8 duration spread per resource), not as an average.
+Expect (BUCK01): BrightPath 188 jobs, 10.1% over 4 days, P90 3.9 days; SparkleCo 210 jobs, 3.8% over 4 days, P90 3.0 days. Show it as a spread (O8 duration spread per resource), not as an average.
 
 ## 6. Homes sit ready for weeks before anyone moves in
 From the real calibration: days to move-in ready and vacant days are far apart (BUCK01: about 17 and 33). More than half of vacancy happens after Final QA passes. This is the leasing gap (C29), a Vision item in the TRD, shown here from `turn_index.move_in_date`.
@@ -92,7 +92,7 @@ From the real calibration: days to move-in ready and vacant days are far apart (
 WITH qa AS (
   SELECT unit_hmy, move_out_date, max(actual_end) AS passed
   FROM service_appointments
-  WHERE work_type = 'Final Walk Through' AND status = 'Completed' AND actual_end IS NOT NULL
+  WHERE work_type = 'Final QA Walk' AND status = 'Completed' AND actual_end IS NOT NULL
   GROUP BY 1, 2)
 SELECT t.property_code,
        round(avg(extract(epoch FROM (qa.passed AT TIME ZONE :'tz') - (t.move_out_date + time '08:00')) / 86400)::numeric, 1) AS days_to_ready,
