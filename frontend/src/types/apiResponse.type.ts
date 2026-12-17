@@ -10,7 +10,12 @@ export interface ApiResponse<T> {
 }
 
 export class ApiError extends Error {
-  constructor(message: string, public requestId?: string, public errorType?: string) {
+  constructor(
+    message: string,
+    public requestId?: string,
+    public errorType?: string,
+    public status?: number,
+  ) {
     super(message);
   }
 }

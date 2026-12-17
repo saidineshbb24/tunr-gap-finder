@@ -1,0 +1,9 @@
+<svg preserveAspectRatio="none" overflow="visible" style="display: block;" width="42" height="42" viewBox="0 0 42 42" fill="none" xmlns="http://www.w3.org/2000/svg">
+<g id="Icon button">
+<rect width="42" height="42" rx="21" fill="#F3F5F8"/>
+<g id="icon/bell">
+<path id="Vector" d="M27.3333 24.9583H28.9167V26.5417H13.0833V24.9583H14.6667V19.4167C14.6667 15.9189 17.5022 13.0833 21 13.0833C24.4978 13.0833 27.3333 15.9189 27.3333 19.4167V24.9583ZM25.75 24.9583V19.4167C25.75 16.7933 23.6233 14.6667 21 14.6667C18.3766 14.6667 16.25 16.7933 16.25 19.4167V24.9583H25.75ZM18.625 28.125H23.375V29.7083H18.625V28.125Z" fill="#334155"/>
+</g>
+<circle id="Ellipse" cx="28" cy="14" r="3" fill="#EF4444" stroke-width="2" stroke="#F3F5F8"/>
+</g>
+</svg>

@@ -1,0 +1,10 @@
+<svg preserveAspectRatio="none" overflow="visible" style="display: block;" width="280" height="150" viewBox="0 0 280 150" fill="none" xmlns="http://www.w3.org/2000/svg">
+<g id="Gauge bone" clip-path="url(#clip0_0_18)">
+<path id="Vector" d="M24 140C24 109.235 36.2214 79.7298 57.9756 57.9756C79.7298 36.2214 109.235 24 140 24C170.765 24 200.27 36.2214 222.024 57.9756C243.779 79.7298 256 109.235 256 140" stroke-width="30" stroke-linecap="round" stroke="#E9EDF3"/>
+</g>
+<defs>
+<clipPath id="clip0_0_18">
+<rect width="280" height="150" fill="white"/>
+</clipPath>
+</defs>
+</svg>

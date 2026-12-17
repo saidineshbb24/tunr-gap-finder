@@ -1,7 +1,103 @@
 @import "tailwindcss";
+@import "@fontsource-variable/geist";
 
+/* Tokens from the Figma flow "Turn Gap Finder · Light". Use these names, not raw hex, in components. */
 @theme {
+  --font-sans: "Geist Variable", ui-sans-serif, system-ui, sans-serif;
+
+  /* TRD 11.6 csp-fe tokens, kept for chart meaning (days lost, recovered). */
   --color-brand: #1d6ade;
   --color-failure: #bd0b43;
   --color-warning: #cc5806;
+
+  /* Surfaces */
+  --color-canvas: #f3f5f8;
+  --color-well: #f6f7f9;
+  --color-track: #eef1f5;
+  --color-line: #e8ebf0;
+  --color-line-soft: #eef0f4;
+
+  /* Text */
+  --color-ink: #0f172a;
+  --color-ink-2: #334155;
+  --color-ink-3: #475569;
+  --color-muted: #64748b;
+  --color-subtle: #94a3b8;
+
+  /* Primary blue ramp */
+  --color-primary: #2563eb;
+  --color-primary-400: #3b82f6;
+  --color-primary-300: #60a5fa;
+  --color-primary-200: #bfdbfe;
+  --color-primary-100: #dbeafe;
+  --color-primary-700: #1d4ed8;
+
+  /* Status (always with a dot or icon plus a label, never colour alone) */
+  --color-late: #dc2626;
+  --color-late-bg: #fee2e2;
+  --color-risk: #b45309;
+  --color-risk-bg: #fef3c7;
+  --color-amber: #f59e0b;
+  --color-ok: #15803d;
+  --color-ok-bg: #dcfce7;
+
+  --shadow-card: 0px 2px 8px 0px #0f17290a;
+  --shadow-pop: 0px 12px 32px -6px #0f17291f;
+  --shadow-primary: 0px 6px 16px -4px #2663eb4d;
+  --shadow-primary-lg: 0px 12px 28px -8px #2663eb47;
+}
+
+@layer base {
+  html,
+  body,
+  #root {
+    min-height: 100%;
+  }
+  body {
+    @apply bg-canvas text-ink font-sans antialiased;
+  }
+}
+
+@utility bg-primary-gradient {
+  background-image: linear-gradient(180deg, #3b82f6 0%, #2563eb 100%);
+}
+@utility bg-hero-gradient {
+  background-image: linear-gradient(202deg, #2563eb 14.6%, #60a5fa 85.4%);
+}
+@utility bg-insight-gradient {
+  background-image: linear-gradient(206deg, #1d4ed8 14.6%, #60a5fa 85.4%);
+}
+@utility bg-icon-gradient {
+  background-image: linear-gradient(225deg, #60a5fa 14.6%, #2563eb 85.4%);
+}
+@utility bg-avatar-gradient {
+  background-image: linear-gradient(225deg, #fde68a 14.6%, #fb923c 85.4%);
+}
+@utility text-gradient {
+  background-image: linear-gradient(90deg, #2563eb, #60a5fa);
+  background-clip: text;
+  color: transparent;
+}
+/* Hatched fill for the selected or predicted part of a bar. */
+@utility bg-hatch {
+  background-image: repeating-linear-gradient(135deg, rgb(255 255 255 / 0.35) 0 3px, transparent 3px 7px);
+}
+
+/* AmbientBackdrop: three soft spheres, each travelling a big slow circle. Rotating out, then back by the same amount,
+   moves the sphere round the circle without spinning it. Transform only, so it stays on the GPU. */
+@keyframes orb-orbit {
+  from { transform: rotate(0deg) translateX(var(--orb-radius)) rotate(0deg); }
+  to { transform: rotate(360deg) translateX(var(--orb-radius)) rotate(-360deg); }
+}
+.orb {
+  position: absolute;
+  border-radius: 9999px;
+  will-change: transform;
+  animation: orb-orbit var(--orb-duration) linear infinite;
+}
+.orb-a { --orb-radius: 28vmin; --orb-duration: 90s; }
+.orb-b { --orb-radius: 34vmin; --orb-duration: 110s; animation-direction: reverse; animation-delay: -40s; }
+.orb-c { --orb-radius: 30vmin; --orb-duration: 100s; animation-delay: -70s; }
+@media (prefers-reduced-motion: reduce) {
+  .orb { animation: none; }
 }
