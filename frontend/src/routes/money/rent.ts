@@ -1,37 +1,20 @@
-import { useCallback } from "react";
-import { useSearchParams } from "react-router-dom";
+// Rent helpers for the Impact view (decision D47). Rents are monthly; the server prices every figure with daily = monthly / 30.
 
-// Rent per vacant day (TRD 11.5, A3). Kept in the URL as `rent_per_day` so a shared link shows the same figures.
-export const RENT_MIN = 30;
-export const RENT_MAX = 120;
-export const RENT_STEP = 5;
-export const RENT_DEFAULT = 60;
-/** The editable pill accepts more than the slider shows, for homes that rent above $120 a day. */
-export const RENT_INPUT_MAX = 1000;
-
-export function parseRent(raw: string | null): number | null {
-  if (raw == null || raw === "") return null;
-  const n = Number(raw);
-  return Number.isFinite(n) && n > 0 && n <= RENT_INPUT_MAX ? Math.round(n) : null;
+/** Why a typed rent cannot be saved, or null when it can. The server checks the same rule. */
+export function rentProblem(value: number | null | undefined, max: number): string | null {
+  if (value == null || !Number.isFinite(value)) return "Enter an amount";
+  if (value <= 0) return "Must be more than $0";
+  if (value > max) return `Must be at most $${max.toLocaleString("en-US")}`;
+  return null;
 }
 
-/** URL value first, then the server's default, then $60. */
-export function useRent(serverDefault: number | undefined) {
-  const [params, setParams] = useSearchParams();
-  const rent = parseRent(params.get("rent_per_day")) ?? (serverDefault && serverDefault > 0 ? serverDefault : RENT_DEFAULT);
-  const setRent = useCallback(
-    (next: number) =>
-      setParams(
-        (prev) => {
-          const p = new URLSearchParams(prev);
-          p.set("rent_per_day", String(Math.round(Math.min(RENT_INPUT_MAX, Math.max(1, next)))));
-          return p;
-        },
-        { replace: true },
-      ),
-    [setParams],
-  );
-  return { rent, setRent };
+/** 1800 -> "$1,800/mo". */
+export const perMonth = (v: number) => `$${Math.round(v).toLocaleString("en-US")}/mo`;
+
+/** Daily rent shown beside a monthly one: 1800 / 30 -> "$60/day". */
+export function perDay(monthly: number, daysPerMonth: number): string {
+  const d = monthly / daysPerMonth;
+  return `$${d >= 100 ? Math.round(d).toLocaleString("en-US") : d.toFixed(d % 1 === 0 ? 0 : 2)}/day`;
 }
 
 /** 8520 -> "$8.5K", 942000 -> "$0.94M", 540 -> "$540". */

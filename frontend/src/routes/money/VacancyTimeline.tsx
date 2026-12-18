@@ -13,7 +13,7 @@ export function VacancyTimeline({ vacancy, propertyName }: { vacancy: NonNullabl
   const headline = share >= 0.4 && share <= 0.6 ? "half" : `${Math.round(share * 100)}%`;
 
   return (
-    <section className="flex min-w-0 flex-1 flex-col gap-5 self-stretch rounded-3xl bg-surface px-6 py-[22px] shadow-card">
+    <section className="glow flex min-w-0 flex-1 flex-col gap-5 self-stretch rounded-3xl bg-surface px-6 py-[22px] shadow-card">
       <div className="flex flex-col gap-1">
         <h2 className="text-xl font-semibold text-ink">The turn is {headline} of the time a home stands empty</h2>
         <p className="text-[13px] text-muted">Average {propertyName} turn</p>

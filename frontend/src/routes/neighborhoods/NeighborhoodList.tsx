@@ -102,7 +102,7 @@ export function NeighborhoodList({
 }) {
   const reduced = useReducedMotion();
   return (
-    <section className="stagger flex w-full flex-col gap-2.5 rounded-3xl bg-surface px-4 pb-4 pt-5 shadow-card lg:w-[400px] lg:shrink-0">
+    <section className="glow stagger flex w-full flex-col gap-2.5 rounded-3xl bg-surface px-4 pb-4 pt-5 shadow-card lg:w-[400px] lg:shrink-0">
       <div className="flex items-center pb-1.5 pl-2 pr-1">
         <div className="flex min-w-0 flex-1 flex-col gap-[3px]">
           <h2 className="text-[15px] font-semibold text-ink">{RANK_TITLE[rankBy]}</h2>

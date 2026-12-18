@@ -2,8 +2,9 @@ import type { ComponentPropsWithRef, ReactNode } from "react";
 import { cx } from "./cx";
 import { useGlow } from "./useGlow";
 
-/** White rounded panel with the soft card shadow used on every screen. `glow` adds the cursor-following edge glow. */
-export function Card({ className, glow = false, ...rest }: ComponentPropsWithRef<"section"> & { glow?: boolean }) {
+/** White rounded panel with the soft card shadow used on every screen, with the cursor-following edge glow (pass
+ * `glow={false}` to turn it off). */
+export function Card({ className, glow = true, ...rest }: ComponentPropsWithRef<"section"> & { glow?: boolean }) {
   return glow ? <GlowCard className={className} {...rest} /> : <section className={cx("rounded-3xl bg-surface shadow-card", className)} {...rest} />;
 }
 

@@ -89,7 +89,7 @@ function PanelBody({ d }: { d: ResourceDetail }) {
 
 function Metric({ label, value, note, tone }: { label: string; value: number; note: string; tone?: string }) {
   return (
-    <div className="flex min-w-0 flex-col gap-1 rounded-2xl bg-surface px-4 py-3.5 shadow-card">
+    <div className="glow flex min-w-0 flex-col gap-1 rounded-2xl bg-surface px-4 py-3.5 shadow-card">
       <p className="text-xs text-muted">{label}</p>
       <p className={cx("text-[26px] font-semibold leading-8", tone ?? "text-ink")}>{value}</p>
       <p className="text-xs text-muted">{note}</p>
@@ -99,7 +99,7 @@ function Metric({ label, value, note, tone }: { label: string; value: number; no
 
 function Highlight({ title, tone, rows, text, empty }: { title: string; tone: "ok" | "late"; rows: WorkTypeRow[]; text: (w: WorkTypeRow) => string; empty: string }) {
   return (
-    <section className="flex flex-col gap-2.5 rounded-2xl bg-surface px-4 py-3.5 shadow-card">
+    <section className="glow flex flex-col gap-2.5 rounded-2xl bg-surface px-4 py-3.5 shadow-card">
       <h3 className="text-sm font-semibold text-ink">{title}</h3>
       {rows.length === 0 ? (
         <p className="text-[13px] text-muted">{empty}</p>
@@ -125,7 +125,7 @@ function WorkTypes({ d }: { d: ResourceDetail }) {
   const cell = "py-2.5 pr-3 text-[13px]";
   const { pageRows, ...pager } = usePagedRows(d.work_types);
   return (
-    <section className="rounded-2xl bg-surface px-4 py-4 shadow-card">
+    <section className="glow rounded-2xl bg-surface px-4 py-4 shadow-card">
       <h3 className="text-sm font-semibold text-ink">Time per work type</h3>
       <p className="pb-2 text-xs text-muted">
         Bar: their usual time. Line: the ideal time, which is what similar homes usually take. 1 working day is {d.working_day_hours} hours. On time also
@@ -192,7 +192,7 @@ function Turns({ d }: { d: ResourceDetail }) {
   const keep = useFilterSearch();
   if (d.turns.length === 0) return <p className="rounded-2xl bg-surface px-4 py-4 text-[13px] text-muted shadow-card">None of their turns need attention or are at risk.</p>;
   return (
-    <section className="rounded-2xl bg-surface px-4 py-4 shadow-card">
+    <section className="glow rounded-2xl bg-surface px-4 py-4 shadow-card">
       <h3 className="text-sm font-semibold text-ink">Needs attention and at-risk turns</h3>
       <p className="pb-2 text-xs text-muted">Open turns first. Click one to see where its days went.</p>
       <ul>

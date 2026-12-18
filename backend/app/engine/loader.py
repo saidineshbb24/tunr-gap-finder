@@ -15,6 +15,7 @@ from app.engine.step_map import STEPS
 from app.engine.breakdown import TurnBreakdown, build_breakdowns
 from app.engine.plan import TurnPlan, backtest, build_plans
 from app.engine.prediction import TurnForecast, backtest_prediction, build_forecasts
+from app.engine.rents import RentBook, RentStore, build_units
 from app.engine.rollup import RollupIndex, build_offers, default_filters
 from app.engine.sources import SourceTables, load_sources
 from app.engine.step_map import StepMapper
@@ -40,6 +41,24 @@ class EngineModel:
     overrides: OverrideStore
     resource_names: dict
     loaded_seconds: float
+    rents: RentBook | None = None
+
+    # ---- rent (D47): one place that prices a unit, read by every money figure
+    def daily_rent(self, prop: str, unit_code: str) -> float:
+        return self.rents.daily_rent(prop, unit_code)
+
+    def rent_view(self, prop: str) -> dict:
+        return self.rents.view(prop)
+
+    def set_rents(self, prop: str, default_monthly, by_type: dict) -> dict:
+        """Raises InvalidRent; a failed save raises RentStoreError and changes nothing."""
+        self.rents.store.set_rents(prop, default_monthly, by_type, self.rents.known_types(prop))
+        return self.rents.view(prop)
+
+    def set_unit_rent(self, prop: str, unit_code: str, monthly) -> dict:
+        """Raises UnitNotFound or InvalidRent; a failed save raises RentStoreError and changes nothing."""
+        self.rents.store.set_unit_rent(prop, unit_code, monthly, self.rents.units.get(prop, {}))
+        return self.rents.view(prop)
 
     def _breakdown_summary(self) -> dict:
         done = [b for b in self.breakdowns.values() if b.slip_wd is not None]
@@ -102,7 +121,8 @@ class EngineModel:
 
 
 def load_model(data_dir: Path | str, step_map_file: Path | str, reference_shares_file: Path | str | None = None,
-               data_date: str = "2026-12-16T17:00:00", overrides_file: Path | str | None = None) -> EngineModel:
+               data_date: str = "2026-12-16T17:00:00", overrides_file: Path | str | None = None,
+               rents_file: Path | str | None = None) -> EngineModel:
     t0 = time.time()
     src = load_sources(data_dir)
     cals = build_calendars(src.hours, src.holidays)
@@ -113,10 +133,11 @@ def load_model(data_dir: Path | str, step_map_file: Path | str, reference_shares
     breakdowns = build_breakdowns(turns, plans, cals)
     forecasts = build_forecasts(turns, plans, cals, as_of)
     units = src.unit.groupby("property_code").size().to_dict()
-    rollup = RollupIndex(turns, breakdowns, forecasts, units, build_offers(src.schedules, src.appointments), as_of)
+    rollup = RollupIndex(turns, breakdowns, forecasts, units, build_offers(src.schedules, src.appointments), as_of, cals)
     model = EngineModel(src, cals, turns, baselines, plans, breakdowns, as_of, rollup, forecasts,
                         backtest_prediction(turns, plans, cals), backtest(turns, plans, cals), OverrideStore(overrides_file),
-                        {r.resource_id: (r.name, r.resource_type) for r in src.resource.itertuples()}, 0.0)
+                        {r.resource_id: (r.name, r.resource_type) for r in src.resource.itertuples()}, 0.0,
+                        RentBook(RentStore(rents_file), build_units(src.unit)))
     model.loaded_seconds = time.time() - t0
     log.info("[Engine] model ready: %s", model.summary())
     return model

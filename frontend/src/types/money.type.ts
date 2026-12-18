@@ -4,10 +4,16 @@
 import type { AsOf, Component, Step } from "./common.type";
 
 export interface MoneyResponse extends AsOf {
-  rent_per_day: number;
-  /** Sum of slip days of late turns in range. */
+  /** Late turns in range. */
+  late_turns: number;
+  /** Sum of working-day slip of late turns in range. */
   late_slip_days: number;
+  /** D47: the same slip in calendar days, which is what rent is paid on. */
+  rent_days: number;
+  /** D47: each late turn's calendar slip x its unit's daily rent (unit, else unit type, else the default). */
   money_at_risk: number;
+  /** D47: money_at_risk / rent_days; null when nothing slipped. */
+  avg_rent_per_day: number | null;
   turns_per_year: number;
   value_of_one_day_per_year: number;
 

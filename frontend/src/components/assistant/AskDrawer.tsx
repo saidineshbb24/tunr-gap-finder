@@ -167,7 +167,7 @@ export default function AskDrawer() {
           </span>
           <div className="flex min-w-0 flex-1 flex-col gap-0.5">
             <h2 id="ask-title" className="text-lg font-semibold text-ink">
-              Ask Turn Gap Finder
+              Ask TurnOps
             </h2>
             <p className="text-xs leading-4 text-muted">Answers come from the engine. Every number links to its screen.</p>
           </div>

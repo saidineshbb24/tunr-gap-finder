@@ -17,7 +17,7 @@ log = get_logger("engine.sources")
 # Tables the engine reads, with the columns it needs.
 REQUIRED: dict[str, list[str]] = {
     "property": ["property_code", "name", "local_time_zone"],
-    "unit": ["unit_hmy", "unit_code", "number_of_bedrooms", "neighborhood_name", "property_code"],
+    "unit": ["unit_hmy", "unit_code", "number_of_bedrooms", "neighborhood_name", "property_code"],  # unit_type is read when present (D47)
     "work_order": ["workorder_identifier", "record_type", "created_at", "work_type", "unit_hmy"],
     "work_order_line_item": ["workorder_line_item_identifier", "workorder_identifier", "status", "created_at"],
     "service_appointments": ["service_appointment_id", "scheduled_start", "scheduled_end", "actual_start", "actual_end", "status",

@@ -14,6 +14,7 @@ from collections import Counter
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta
 from statistics import median
+from typing import Callable
 
 import pandas as pd
 
@@ -21,6 +22,9 @@ from app.engine.baselines import bedroom_band
 from app.engine.breakdown import EPS, TurnBreakdown
 from app.engine.prediction import TurnForecast
 from app.engine.turns import TurnStore
+from app.engine.working_time import WorkingCalendar
+
+RentFn = Callable[[str, str], float]  # (property_code, unit_code) -> daily rent (D47)
 
 COMPONENTS = ("overrun", "late_start", "late_assignment")  # display order on ties
 MIN_TURNS = 5            # D28: at least 5 turns before a comparison means anything
@@ -57,6 +61,9 @@ class TurnFacts:
     days: dict            # step -> {component: positive own days}, for steps that could be measured
     primary_cause: str | None
     root_step: str | None
+    unit_code: str = ""
+    rent_slip_days: float = 0.0   # D47: calendar days after the plan, weekends and holidays included; never below 0
+    rent_ratio: float = 1.0       # D47: calendar days / working days from move-out to move-in ready, to price working-day breakdowns
 
     @property
     def statuses(self) -> set[str]:
@@ -89,6 +96,14 @@ class ResourceJob:
     on_time: bool
     rework_excluded: bool   # Final QA that failed and was retried: its time is rework, not the resource's score (F15)
     neighborhood: str = ""
+    turn_id: str = ""
+    unit_code: str = ""
+    rent_ratio: float = 1.0       # the turn's calendar / working day ratio (D47)
+
+    @property
+    def own_days(self) -> float:
+        """The resource's own days lost on this job (D23, D24): positive late start plus positive overrun."""
+        return max(0.0, self.late_start) + max(0.0, self.overrun)
 
     @property
     def ideal(self) -> float:
@@ -104,14 +119,28 @@ def _r(x, n=2):
     return None if x is None else round(float(x), n)
 
 
+def rent_days(forecast: TurnForecast, move_out: datetime, cal: WorkingCalendar | None) -> tuple[float, float]:
+    """D47: (calendar days after the plan, calendar / working day ratio from move-out to move-in ready). Rent is paid every day,
+    so weekends and holidays count for rent while resources are still judged in working days. With no working span the ratio is 1."""
+    slip = max(0.0, (forecast.predicted_move_in_ready - forecast.planned_move_in_ready).total_seconds() / 86400)
+    ratio = 1.0
+    if cal is not None:
+        work = cal.wdelta(move_out, forecast.predicted_move_in_ready)
+        span = (forecast.predicted_move_in_ready - move_out).total_seconds() / 86400
+        if work > 0 and span > 0:
+            ratio = span / work
+    return slip, ratio
+
+
 class RollupIndex:
     def __init__(self, store: TurnStore, breakdowns: dict[str, TurnBreakdown], forecasts: dict[str, TurnForecast],
-                 units: dict[str, int], offers: pd.DataFrame, as_of: datetime):
+                 units: dict[str, int], offers: pd.DataFrame, as_of: datetime, calendars: dict[str, WorkingCalendar] | None = None):
         self.as_of, self.units, self.offers = as_of, units, offers
         self.facts: dict[str, list[TurnFacts]] = {}
         self.jobs: dict[str, list[ResourceJob]] = {}
         for tid, t in store.by_id.items():
             b, f = breakdowns[tid], forecasts[tid]
+            slip_cd, ratio = rent_days(f, t.move_out, (calendars or {}).get(t.property_code))
             days = {}
             for x in b.steps:
                 if not x.complete:
@@ -121,10 +150,11 @@ class RollupIndex:
                     self.jobs.setdefault(t.property_code, []).append(ResourceJob(
                         x.resource_id, x.resource_name or x.resource_id, x.resource_type or "internal", t.property_code, x.step,
                         bedroom_band(t.bedrooms), t.move_out.date(), x.assign_to_start, x.duration, x.late_start, x.overrun,
-                        x.late_assignment, x.gap <= EPS, x.step == "Final QA" and x.had_failed_attempt, t.neighborhood))
+                        x.late_assignment, x.gap <= EPS, x.step == "Final QA" and x.had_failed_attempt, t.neighborhood,
+                        tid, t.unit_code, ratio))
             self.facts.setdefault(t.property_code, []).append(TurnFacts(
                 tid, t.property_code, t.neighborhood, t.bedrooms, t.move_out.date(), f.state == "completed", f.late, f.at_risk,
-                f.slip_wd, frozenset(t.steps), days, b.primary_cause, b.root_step))
+                f.slip_wd, frozenset(t.steps), days, b.primary_cause, b.root_step, t.unit_code, slip_cd, ratio))
 
     @classmethod
     def from_facts(cls, facts: list[TurnFacts], jobs: list[ResourceJob], units: dict[str, int], offers: pd.DataFrame | None,
@@ -169,6 +199,30 @@ class RollupIndex:
     def _avg_slip(turns: list[TurnFacts]) -> tuple[float | None, int]:
         s = [t.slip_wd for t in turns if t.completed]
         return (sum(s) / len(s) if len(s) >= MIN_TURNS else None), len(s)
+
+    @staticmethod
+    def _money_by_component(turns: list[TurnFacts], rent: RentFn, steps: tuple[str, ...] = ()) -> dict[str, float]:
+        """D47: each turn's own working days lost, turned into calendar days with its ratio and priced at its unit's daily rent."""
+        tot = {c: 0.0 for c in COMPONENTS}
+        for t in turns:
+            price = t.rent_ratio * rent(t.property_code, t.unit_code)
+            for step, comp in t.days.items():
+                if steps and step not in steps:
+                    continue
+                for c in COMPONENTS:
+                    tot[c] += comp[c] * price
+        return tot
+
+    def money(self, prop: str, f: Filters, rent: RentFn) -> dict:
+        """The Impact figures (D47): late turns' calendar slip priced per unit, and what one day is worth over a year."""
+        late = [t for t in self.select(prop, f) if t.late]
+        days = sum(t.rent_slip_days for t in late)
+        money = sum(t.rent_slip_days * rent(prop, t.unit_code) for t in late)
+        year_end = self.as_of.date()
+        year = self.select(prop, Filters(year_end - timedelta(days=365), year_end), use_statuses=False)
+        return {"late_turns": len(late), "late_slip_days": _r(sum(max(0.0, t.slip_wd) for t in late)), "rent_days": _r(days),
+                "money_at_risk": _r(money), "avg_rent_per_day": _r(money / days) if days > 0 else None,
+                "turns_per_year": len(year), "value_of_one_day_per_year": _r(sum(rent(prop, t.unit_code) for t in year))}
 
     # ------------------------------------------------------------------ the dashboard
     def tiles(self, prop: str, f: Filters) -> dict:
@@ -245,7 +299,7 @@ class RollupIndex:
             week += timedelta(days=7)
         return out
 
-    def neighborhoods(self, prop: str, f: Filters) -> list[dict]:
+    def neighborhoods(self, prop: str, f: Filters, rent: RentFn | None = None) -> list[dict]:
         sel = self.select(prop, f, use_neighborhoods=False)
         by: dict[str, list[TurnFacts]] = {}
         for t in sel:
@@ -259,6 +313,8 @@ class RollupIndex:
             rows.append({"name": name, "turns": len(ts), "in_progress": sum(1 for t in ts if not t.completed),
                          "late_pct": _r(sum(1 for t in ts if t.late) / len(ts)), "at_risk": sum(1 for t in ts if t.at_risk),
                          "avg_slip_days": _r(avg), "days_lost": _r(total), "days_lost_per_turn": _r(total / len(ts)), "top_component": top})
+            if rent is not None:  # D47: the same days in calendar days, priced at each unit's rent
+                rows[-1]["money"] = _r(sum(self._money_by_component(ts, rent, f.steps).values()))
         return sorted(rows, key=lambda r: -r["days_lost"])
 
     def property_row(self, prop: str, f: Filters) -> dict:
@@ -270,11 +326,15 @@ class RollupIndex:
                 "days_lost_per_100_units": _r(total / units * 100) if units else None,   # D17: compared by rates, never raw totals
                 "top_component": lost[0]["component"] if total > 0 else None}
 
-    def summary(self, prop: str, f: Filters) -> dict:
-        return {"filters": {"from": f.date_from.isoformat(), "to": f.date_to.isoformat(), "basis": "move_out_date"},
-                "tiles": self.tiles(prop, f), "days_lost_by_component": self.days_lost(prop, f),
-                "late_per_week": self.late_per_week(prop, f), "neighborhoods": self.neighborhoods(prop, f),
-                "insights": self.insights(prop, f), "days_lost_by_month": self.days_lost_by_month(prop, f)}
+    def summary(self, prop: str, f: Filters, rent: RentFn | None = None) -> dict:
+        out = {"filters": {"from": f.date_from.isoformat(), "to": f.date_to.isoformat(), "basis": "move_out_date"},
+               "tiles": self.tiles(prop, f), "days_lost_by_component": self.days_lost(prop, f),
+               "late_per_week": self.late_per_week(prop, f), "neighborhoods": self.neighborhoods(prop, f, rent),
+               "insights": self.insights(prop, f), "days_lost_by_month": self.days_lost_by_month(prop, f)}
+        if rent is not None:
+            m = self._money_by_component(self.select(prop, f), rent, f.steps)
+            out["money_by_component"] = [{"component": c, "money": _r(m[c])} for c in sorted(COMPONENTS, key=lambda c: (-m[c], COMPONENTS.index(c)))]
+        return out
 
     # ------------------------------------------------------------------ the resource scorecard
     def _jobs(self, prop: str, f: Filters, step: str | None = None) -> list[ResourceJob]:
@@ -285,7 +345,8 @@ class RollupIndex:
         """The finished, measured jobs the scorecard and the resource detail both count, so the two always agree."""
         return [j for j in self._jobs(prop, f, step) if not f.neighborhoods or j.neighborhood in f.neighborhoods]
 
-    def resources(self, prop: str, f: Filters, resource_type: str | None = None, step: str | None = None, by: str = "step") -> list[dict]:
+    def resources(self, prop: str, f: Filters, resource_type: str | None = None, step: str | None = None, by: str = "step",
+                  rent: RentFn | None = None) -> list[dict]:
         """The scorecard. `by="step"` is one row per resource and step (TRD 10); `by="resource"` is one row per resource, with the
         step they do most as `step` and every step they did in `work_types`."""
         jobs = self.scored_jobs(prop, f, step)
@@ -327,6 +388,9 @@ class RollupIndex:
                          "offers": o[0], "offers_rejected_or_expired": o[1],
                          "offer_reject_or_expire_pct": _r(o[1] / o[0]) if o[0] else None,   # the agreed field (D33); no days to accept (D44)
                          "offer_acceptance_pct": _r(1 - o[1] / o[0]) if o[0] else None})
+            if rent is not None:  # D47: the resource's own days lost in calendar days, priced at each job's unit rent
+                rows[-1]["rent_days_owned"] = _r(sum(j.own_days * j.rent_ratio for j in js))
+                rows[-1]["money_owned"] = _r(sum(j.own_days * j.rent_ratio * rent(j.property_code, j.unit_code) for j in js))
         return sorted(rows, key=lambda r: -r["avg_own_days"])
 
     def _offers(self, prop: str, f: Filters) -> dict[str, tuple[int, int]]:

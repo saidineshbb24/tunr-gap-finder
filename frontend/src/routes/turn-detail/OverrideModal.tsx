@@ -78,7 +78,7 @@ export function OverrideModal({ step, asOf, onCancel, onSave }: Props) {
             <Form.Item<Values>
               name="date"
               label="Manager's plan finish"
-              extra={`On or after the data date, ${weekdayOf(asOf)}.`}
+              extra={`On or after today, ${weekdayOf(asOf)}.`}
               rules={[{ required: true, message: "Pick a date and time" }]}
             >
               <DatePicker showTime={{ format: "HH:mm", minuteStep: 15 }} format="ddd D MMM YYYY HH:mm" className="w-full" />

@@ -20,7 +20,7 @@ def property_resources(code: str, request: Request, filters: CommonFilters = Dep
         raise HTTPException(status_code=400, detail=f"resource_type must be one of {', '.join(RESOURCE_TYPES)}")
     if by not in GROUPINGS:
         raise HTTPException(status_code=400, detail=f"by must be one of {', '.join(GROUPINGS)}")
-    rows = model.rollup.resources(code, filters.to_filters(model), resource_type=resource_type, by=by)
+    rows = model.rollup.resources(code, filters.to_filters(model), resource_type=resource_type, by=by, rent=model.daily_rent)
     return ok(request, {"as_of": model.as_of, "resources": rows})
 
 
