@@ -40,7 +40,7 @@ export function DaysLostCalendar({ calendar, focus, onFocus }: { calendar: Calen
   const cols = `100px repeat(${weeks.length}, minmax(0, 1fr))`;
 
   return (
-    <section className="flex w-full flex-col gap-4 rounded-3xl bg-surface px-6 py-[22px] shadow-card">
+    <section className="glow flex w-full flex-col gap-4 rounded-3xl bg-surface px-6 py-[22px] shadow-card">
       <div className="flex w-full items-center gap-3">
         <div className="flex min-w-0 flex-1 flex-col gap-[3px]">
           <h2 className="text-lg font-semibold text-ink">Days-lost calendar</h2>

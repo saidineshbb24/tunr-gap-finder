@@ -175,7 +175,7 @@ export function KpiRow({
         trend={trend.map((t) => t.in_progress)}
         meta={
           tiles.in_progress_last_week == null ? (
-            <span>Right now, as of the data date</span>
+            <span>Right now, as of today ({dayjs(filters.dataDate).format("D MMM")})</span>
           ) : (
             <>
               <span>Right now · last week:</span>

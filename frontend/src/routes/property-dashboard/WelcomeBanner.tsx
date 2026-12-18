@@ -1,11 +1,15 @@
 // Welcome banner at the top of S1. Every number comes from the property summary and money endpoints; nothing is
-// hard-coded, so the copy always matches the tiles and the Money screen below it.
-import { Link, useLocation } from "react-router-dom";
+// hard-coded, so the copy always matches the tiles and the Impact screen below it. The right side is the metric strip
+// (BannerMetrics): the figures worth seeing first, one at a time.
+import { useLocation } from "react-router-dom";
 import { DEMO_MANAGER } from "@/config/demo";
 import { RANGE_LABEL, type RangePreset } from "@/hooks/useFilters";
+import type { Component } from "@/types/common.type";
 import type { SummaryTiles } from "@/types/property.type";
-import { formatMoney } from "@/utils/format";
-import { useRent } from "../money/rent";
+import { COMPONENT_LABEL, formatMoney } from "@/utils/format";
+import { Sparkline } from "@/components/ui/Sparkline";
+import { type BannerMetric, BannerMetrics } from "./BannerMetrics";
+import { ICON_H, ICON_W, MiniBars, MiniDonut } from "./MetricIcons";
 
 function greeting(hour = new Date().getHours()) {
   if (hour < 12) return "Good morning";
@@ -21,8 +25,13 @@ export function WelcomeBanner({
   propertyName,
   tiles,
   range,
-  lateSlipDays,
-  rentPerDay,
+  rentDays,
+  moneyAtRisk,
+  valueOfOneDay,
+  turnsPerYear,
+  daysLost,
+  daysLostByMonth,
+  onPickCause,
   needAction,
   needActionFailed = false,
   onViewAttention,
@@ -30,9 +39,19 @@ export function WelcomeBanner({
   propertyName: string;
   tiles: SummaryTiles;
   range: RangePreset;
-  /** From GET /money. Undefined while it loads or if it failed: the money figure is then left out, never guessed. */
-  lateSlipDays?: number;
-  rentPerDay?: number;
+  /** From GET /money (D47): late slip in calendar days and its rent at each unit's price. Undefined while it loads or if it
+   * failed: the money figure is then left out, never guessed. */
+  rentDays?: number;
+  moneyAtRisk?: number;
+  /** From GET /money: rent of one day across a year's turns, and how many turns that is. */
+  valueOfOneDay?: number;
+  turnsPerYear?: number;
+  /** Own days lost by cause, from the summary; the largest is a metric. */
+  daysLost?: { component: Component; days: number }[];
+  /** Own days lost per month, oldest first, for the rent and one-day icons. */
+  daysLostByMonth?: { month: string; days: number }[];
+  /** Opens the action table on one cause, as the "Where days go" donut does. */
+  onPickCause: (c: Component) => void;
   /** Open late or at-risk turns: the action table's own total, so the banner and the table always agree. Undefined while loading. */
   needAction?: number;
   /** The count could not load. The action table shows the error with its request id; the banner just avoids a number. */
@@ -40,9 +59,6 @@ export function WelcomeBanner({
   onViewAttention: () => void;
 }) {
   const { search } = useLocation();
-  // Same rent the Money screen uses (URL override, else the server default), so both screens show the same figure.
-  const { rent } = useRent(rentPerDay);
-
   // Not tiles.late + tiles.at_risk: the Late tile also counts finished turns, which no longer need anyone.
   const needYou = needAction;
   const slip = tiles.avg_slip_days;
@@ -69,8 +85,64 @@ export function WelcomeBanner({
         ? `Completed turns finished ${fmtDays(slip)} days after plan on average.`
         : `${propertyName} is on plan.`;
 
+  const rangeText = RANGE_LABEL[range].current.toLowerCase();
+  const topCause = (daysLost ?? []).filter((c) => c.days > 0).sort((a, b) => b.days - a.days)[0];
+  const lateNow = tiles.late;
+  const latePrev = tiles.late_prev_range;
+  const monthly = (daysLostByMonth ?? []).map((m) => m.days);
+  const weekly = tiles.trend ?? [];
+  const slipPrev = tiles.avg_slip_prev_range;
+  // Each metric is shown only when its data loaded; nothing is guessed.
+  const metrics: BannerMetric[] = [
+    rentDays != null && moneyAtRisk != null && {
+      key: "rent",
+      label: "Rent lost to slip",
+      value: formatMoney(moneyAtRisk),
+      detail: `${fmtDays(rentDays)} calendar days of slip, ${rangeText}`,
+      icon: <Sparkline values={monthly} width={ICON_W} height={ICON_H} label="Days lost by month, last 6 months" />,
+      to: { pathname: "/impact", search },
+      action: "Open Impact",
+    },
+    valueOfOneDay != null && turnsPerYear != null && turnsPerYear > 0 && {
+      key: "one-day",
+      label: "One day saved per turn is worth",
+      value: `${formatMoney(valueOfOneDay)}/yr`,
+      detail: `across ${turnsPerYear} turns a year`,
+      icon: <MiniBars values={monthly} label="Days lost by month, last 6 months" />,
+      to: { pathname: "/impact", search },
+      action: "See the rent behind it",
+    },
+    slip != null && {
+      key: "slip",
+      label: "Average slip of finished turns",
+      value: `${fmtDays(slip)} days`,
+      detail: slipPrev != null ? `${slip <= slipPrev ? "down" : "up"} from ${fmtDays(slipPrev)} days before` : `after plan, ${rangeText}`,
+      icon: <Sparkline values={weekly.map((w) => w.avg_slip_days)} width={ICON_W} height={ICON_H} label="Average slip by week" />,
+      to: { pathname: "/turns", search },
+      action: "Open turns",
+    },
+    topCause && {
+      key: "cause",
+      label: "Biggest cause of days lost",
+      value: COMPONENT_LABEL[topCause.component],
+      detail: `${Math.round(topCause.days)} own days lost, ${rangeText}`,
+      icon: <MiniDonut parts={daysLost ?? []} label="Own days lost by cause" />,
+      onClick: () => onPickCause(topCause.component),
+      action: "Show these turns",
+    },
+    tiles.turns_in_range != null && tiles.turns_in_range > 0 && {
+      key: "late",
+      label: "Turns that ran late",
+      value: `${Math.round(tiles.late_pct * 100)}%`,
+      detail: `${lateNow} of ${tiles.turns_in_range} turns${latePrev != null ? `, ${latePrev} the range before` : ""}`,
+      icon: <MiniBars values={weekly.map((w) => w.late)} label="Late turns by week" />,
+      onClick: onViewAttention,
+      action: "Open turns needing attention",
+    },
+  ].filter(Boolean) as BannerMetric[];
+
   return (
-    <section className="flex w-full items-center gap-8 rounded-[28px] bg-surface px-5 py-6 text-ink shadow-card sm:px-10 sm:py-7 dark:bg-[radial-gradient(120%_140%_at_100%_0%,#3b3f9a59_0%,transparent_55%),linear-gradient(115deg,#141733_0%,#1a1e4c_50%,#232a6b_100%)] dark:shadow-[0_0_0_1px_#2a3070]">
+    <section className="glow flex w-full flex-col items-start gap-6 overflow-hidden rounded-[28px] md:flex-row md:items-center md:gap-8 bg-surface px-5 py-6 text-ink shadow-card sm:px-10 sm:py-7 dark:bg-[radial-gradient(120%_140%_at_100%_0%,#3b3f9a59_0%,transparent_55%),linear-gradient(115deg,#141733_0%,#1a1e4c_50%,#232a6b_100%)] dark:shadow-[0_0_0_1px_#2a3070]">
       <div className="flex min-w-0 flex-1 flex-col gap-1.5">
         <p className="text-[14px] text-muted">
           {greeting()}, {DEMO_MANAGER.firstName}{" "}
@@ -99,17 +171,7 @@ export function WelcomeBanner({
         )}
       </div>
 
-      {lateSlipDays != null && rentPerDay != null && (
-        <Link to={{ pathname: "/money", search }} className="hidden w-[220px] shrink-0 flex-col gap-1 rounded-2xl border border-[#e6eaf0] bg-surface px-5 dark:border-white/10 dark:bg-white/5 py-4 text-ink transition hover:border-primary-200 hover:bg-primary-100 md:flex">
-          <span className="text-[13px] leading-snug text-muted">Rent lost to slip</span>
-          <span className="text-gradient text-[30px] font-semibold leading-none tracking-[-1px]">{formatMoney(lateSlipDays * rent)}</span>
-          <span className="text-[13px] leading-snug text-ink-3">
-            {count(lateSlipDays, "slip day", "slip days")} × {formatMoney(rent)}/day
-          </span>
-          <span className="text-[12px] leading-snug text-muted">{RANGE_LABEL[range].current}</span>
-          <span className="mt-1.5 h-0.5 w-7 rounded-full bg-primary-300" aria-hidden />
-        </Link>
-      )}
+      <BannerMetrics metrics={metrics} />
     </section>
   );
 }

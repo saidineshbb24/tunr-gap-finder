@@ -308,7 +308,7 @@ function parseBody(body: unknown): PlannedFinishBody {
   const reason = typeof b.reason === "string" ? b.reason.trim() : "";
   if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(planned)) throw new MockHttpError(400, "planned_finish must be an ISO date and time", "ValidationError");
   if (!reason) throw new MockHttpError(400, "A reason is required for an override", "ValidationError");
-  if (planned.slice(0, 10) < DATA_DAY) throw new MockHttpError(400, `planned_finish ${planned.slice(0, 10)} is before the data date ${DATA_DAY}`, "ValidationError");
+  if (planned.slice(0, 10) < DATA_DAY) throw new MockHttpError(400, `planned_finish ${planned.slice(0, 10)} is before today, ${DATA_DAY}`, "ValidationError");
   return { planned_finish: planned, reason };
 }
 

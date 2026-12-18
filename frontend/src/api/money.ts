@@ -4,8 +4,7 @@ import type { MoneyResponse } from "@/types/money.type";
 import { apiRequest } from "./client";
 
 /**
- * GET /properties/{code}/money (TRD 10, O1). The rent is left out of the key on purpose: money is days x rent, so the
- * screen multiplies on the client and the slider never waits on the network.
+ * GET /properties/{code}/money (TRD 10, O1). Priced on the server with each unit's rent (D47); saving a rent refreshes it.
  */
 export const useMoney = (f: Filters) =>
   useQuery({

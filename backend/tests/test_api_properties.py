@@ -79,11 +79,11 @@ def test_calendar_size_200_is_allowed(client):
 
 
 @needs_data
-def test_money_scales_with_rent(client):
-    a = data(client.get(f"{P}/BUCK01/money", params=RANGE))
-    b = data(client.get(f"{P}/BUCK01/money", params={**RANGE, "rent_per_day": 120}))
-    assert a["rent_per_day"] == 60 and b["late_slip_days"] == a["late_slip_days"]
-    assert b["money_at_risk"] == pytest.approx(a["money_at_risk"] * 2, abs=0.02)
+def test_money_has_the_impact_fields(client):
+    m = data(client.get(f"{P}/BUCK01/money", params=RANGE))
+    for k in ("late_turns", "late_slip_days", "rent_days", "money_at_risk", "avg_rent_per_day", "turns_per_year", "value_of_one_day_per_year"):
+        assert k in m
+    assert m["rent_days"] >= m["late_slip_days"] and "rent_per_day" not in m   # D47: rent comes from the rent settings now
 
 
 @needs_data
@@ -106,9 +106,7 @@ def test_empty_range_is_not_an_error(client):
     ("/BUCK01/turns", {"component": "other"}, 400, "component must be one of"),
     ("/BUCK01/turns", {"size": 500}, 400, "Invalid request"),
     ("/BUCK01/turns", {"page": 0}, 400, "Invalid request"),
-    ("/BUCK01/money", {"rent_per_day": 0}, 400, "positive"),
-    ("/BUCK01/money", {"rent_per_day": -5}, 400, "positive"),
-    ("/BUCK01/money", {"rent_per_day": "abc"}, 400, "Invalid request"),
+    ("/BUCK01/money", {"from": "nope"}, 400, "must be a date"),
 ])
 def test_bad_requests_return_the_error_envelope(client, path, params, status, text):
     assert text in error(client.get(P + path, params=params), status)

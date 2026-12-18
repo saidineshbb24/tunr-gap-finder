@@ -177,7 +177,7 @@ export function MoveInCalendar({ filters }: { filters: Filters }) {
                   type="button"
                   disabled={!inMonth(d)}
                   onClick={() => pick(k)}
-                  aria-label={`${d.format("D MMMM")}${list.length ? `, ${list.length} planned move-in ready` : ""}${isDataDate ? ", data date" : ""}`}
+                  aria-label={`${d.format("D MMMM")}${list.length ? `, ${list.length} planned move-in ready` : ""}${isDataDate ? ", today" : ""}`}
                   aria-pressed={isSel}
                   className={cx("group flex h-12 flex-col items-center justify-start gap-1 pt-1", inMonth(d) ? "cursor-pointer" : "cursor-default")}
                 >

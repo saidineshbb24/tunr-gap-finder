@@ -361,3 +361,24 @@
     background-position: 0% 0;
   }
 }
+
+/* Banner metric strip (routes/property-dashboard/BannerMetrics.tsx): the active dot fills while the strip runs. */
+@keyframes banner-progress {
+  from {
+    width: 0%;
+  }
+  to {
+    width: 100%;
+  }
+}
+
+/* Launch-screen previews (routes/splash/ScreenPreview.tsx): a slow drift up and down. Off under reduced motion. */
+@keyframes preview-drift {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-10px);
+  }
+}

@@ -22,6 +22,8 @@ export interface PropertiesResponse extends AsOf {
 }
 
 export interface SummaryTiles {
+  /** Turns whose move-out falls in the range (the late share's denominator). */
+  turns_in_range?: number;
   in_progress: number;
   late: number;
   late_pct: number;
@@ -51,6 +53,8 @@ export interface NeighborhoodRollup {
   late?: number;
   turns_in_range?: number;
   days_lost_per_100_units?: number;
+  /** D47: own days lost in calendar days, priced at each unit's rent. */
+  money?: number;
 }
 
 export interface Insight {
@@ -72,6 +76,8 @@ export interface PropertySummary extends AsOf {
   insights: Insight[];
   /** Design extension: "Days lost per month" chart on S1 (the months the range touches, own days on the critical path). */
   days_lost_by_month?: { month: string; days: number; late: number; top_component: Component | null }[];
+  /** D47: own days lost by component in calendar days, priced at each unit's rent. */
+  money_by_component?: { component: Component; money: number }[];
 }
 
 export interface TurnListItem {
@@ -95,10 +101,14 @@ export interface TurnListItem {
   resources?: { resource_id: string; resource_name: string }[];
   /** Design extension: days the root step contributed, for "Flooring overran 4 days". */
   root_step_days?: number;
+  /** D47: slip in calendar days (weekends and holidays count for rent), the unit's daily rent and what the slip costs. */
+  slip_calendar_days?: number;
+  rent_per_day?: number | null;
+  money_at_stake?: number | null;
 }
 
 export interface TurnsResponse extends AsOf {
   turns: TurnListItem[];
 }
 
-export type TurnSort = "slip_desc" | "move_out_desc" | "predicted_asc";
+export type TurnSort = "slip_desc" | "move_out_desc" | "predicted_asc" | "money_desc";

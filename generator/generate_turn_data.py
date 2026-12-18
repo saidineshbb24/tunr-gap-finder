@@ -139,7 +139,7 @@ NEIGH_POOL = {
 NEIGH_GENERIC = ["Maple Court", "Heritage Square", "Stonebridge", "Fairview", "Hawthorn Commons", "Birchwood",
                  "Harbor Point", "Meadowlark", "Ironwood", "Briar Glen", "Eastgate", "Foxhollow", "Granite Run"]
 BUCK_TECHS = [("Marcus Reed", .85, .97, None, .20), ("Elena Ruiz", .95, .96, None, .18),
-              ("Dan Whitfield", 1.0, .90, (2, 4), .08), ("Priya Nair", 1.0, .92, None, .18),
+              ("Dan Whitfield", 1.0, .90, (2, 4), .08), ("Rachel Hughes", 1.0, .92, None, .18),
               ("Josh Carter", 1.02, .91, None, .18), ("Lena Fischer", 1.0, .92, None, .18)]
 VENDORS = [  # code, name, rel, speed, over{step:(p,lo,hi)}, assign_lag cal days, reject_p, overlay
     ("V01", "BrightPath Cleaning", .88, 1.0, {"Cleaning": (.40, 1.4, 2.0)}, None, .04, True),

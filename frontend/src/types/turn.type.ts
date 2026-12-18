@@ -97,6 +97,10 @@ export interface TurnDetail extends AsOf {
   managers_plan_move_in_ready: string | null;
   slip_days: number;
   status: TurnStatus;
+  /** D47: slip in calendar days (weekends and holidays count for rent), the unit's daily rent and what the slip costs. */
+  slip_calendar_days?: number;
+  rent_per_day?: number | null;
+  money_at_stake?: number | null;
   /** Own days by component, plus the parts that make the slip add up (TRD 1.1, D40). Missing means 0. */
   slip_by_component: Omit<StepComponents, "carried_over"> & { skipped_plan?: number; plan_allowance?: number; predicted_further?: number };
   root_step: Step | null;

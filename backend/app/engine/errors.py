@@ -23,3 +23,15 @@ class OverrideConflict(ValueError):
 
 class OverrideStoreError(RuntimeError):
     """The overrides file could not be read or written. Surfaced to the caller, never reported as a success."""
+
+
+class InvalidRent(ValueError):
+    """A bad rent: not a positive amount up to the cap, or an unknown unit type (400)."""
+
+
+class UnitNotFound(KeyError):
+    """A unit code that is not in this property (404)."""
+
+
+class RentStoreError(RuntimeError):
+    """The rents file could not be read or written. Surfaced to the caller, never reported as a success."""

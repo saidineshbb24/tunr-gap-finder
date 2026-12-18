@@ -1,12 +1,11 @@
 // Turn overview frame for S3: progress and rent on the left, planned and predicted move-in ready on the right.
 // The slip in days is not shown on this screen.
-// It only arranges numbers the engine already derived. Rent at stake is slip days x rent per day (TRD 11.5, A3),
-// using the same `rent_per_day` URL setting as the Money screen, so it never needs its own API call.
+// It only arranges numbers the engine already derived. Rent at stake is the slip in calendar days x this unit's daily
+// rent (TRD 11.5, D47), priced by the server from the rent settings on the Impact screen.
 import type { ReactNode } from "react";
 import { cx } from "@/components/ui/cx";
 import type { TurnDetail } from "@/types/turn.type";
 import { formatMoney } from "@/utils/format";
-import { useRent } from "../money/rent";
 import {
   isFinished,
   nextStep,
@@ -64,11 +63,12 @@ function Fact({ label, children }: { label: string; children: ReactNode }) {
 }
 
 export function TurnOverview({ turn }: { turn: TurnDetail }) {
-  const { rent } = useRent(undefined);
   const finished = isFinished(turn);
   const next = nextStep(turn);
   const slip = turn.slip_days;
-  const lostDays = Math.max(0, slip);
+  const rentDays = turn.slip_calendar_days ?? null;
+  const stake = turn.money_at_stake ?? null;
+  const rent = turn.rent_per_day ?? null;
   const band = bedBand(turn.bedrooms);
   // A manager's plan replaces the prediction in the headline while the turn is open.
   // Slip and status still use the original plan (TRD 9, D26).
@@ -77,7 +77,7 @@ export function TurnOverview({ turn }: { turn: TurnDetail }) {
   return (
     <section
       aria-label="Turn overview"
-      className="flex flex-wrap items-stretch gap-x-8 gap-y-6 rounded-[28px] border border-line bg-surface px-8 py-7 shadow-card"
+      className="glow flex flex-wrap items-stretch gap-x-8 gap-y-6 rounded-[28px] border border-line bg-surface px-8 py-7 shadow-card"
     >
       <dl className="grid shrink-0 grid-cols-[auto_auto] content-center items-baseline gap-x-10 gap-y-3 pr-8 lg:border-r lg:border-line">
         <Fact label="Steps done">
@@ -87,11 +87,13 @@ export function TurnOverview({ turn }: { turn: TurnDetail }) {
           {next ? `${next.step} · ${stepProgress(next)}` : "None left"}
         </Fact>
         <Fact label={finished ? "Rent lost" : "Rent at stake"}>
-          {lostDays > 0 ? (
+          {stake == null || rentDays == null || rent == null ? (
+            "–"
+          ) : rentDays > 0 ? (
             <>
-              {formatMoney(lostDays * rent)}{" "}
+              {formatMoney(stake)}{" "}
               <span className="font-normal text-muted">
-                ({lostDays.toFixed(lostDays % 1 === 0 ? 0 : 1)} days × ${rent})
+                ({rentDays.toFixed(rentDays % 1 === 0 ? 0 : 1)} calendar days × {formatMoney(rent)})
               </span>
             </>
           ) : (

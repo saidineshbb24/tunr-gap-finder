@@ -88,7 +88,7 @@ export default function Neighborhoods() {
       ) : isLoading || !data ? (
         <LoadingBody />
       ) : ranked.length === 0 || !selected ? (
-        <div className="rounded-3xl bg-surface shadow-card">
+        <div className="glow rounded-3xl bg-surface shadow-card">
           <EmptyState text="No neighborhoods match these filters." onReset={reset} />
         </div>
       ) : (

@@ -31,6 +31,9 @@ export interface ResourceScore {
   step_p50_assign_to_start?: number | null;
   /** Design extension: one engine-written sentence for the spotlight footer, e.g. "Holds 3 of Lakeside's 5 late flooring turns." */
   note?: string | null;
+  /** D47: own days lost (late start plus overrun) in calendar days, and what they cost at each job's unit rent. */
+  rent_days_owned?: number;
+  money_owned?: number;
 }
 
 export interface ResourcesResponse extends AsOf {

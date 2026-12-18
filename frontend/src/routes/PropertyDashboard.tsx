@@ -85,8 +85,13 @@ export default function PropertyDashboard() {
         propertyName={propertyName}
         tiles={s.tiles}
         range={filters.range}
-        lateSlipDays={money.data?.late_slip_days}
-        rentPerDay={money.data?.rent_per_day}
+        rentDays={money.data?.rent_days}
+        moneyAtRisk={money.data?.money_at_risk}
+        valueOfOneDay={money.data?.value_of_one_day_per_year}
+        turnsPerYear={money.data?.turns_per_year}
+        daysLost={s.days_lost_by_component}
+        daysLostByMonth={s.days_lost_by_month}
+        onPickCause={(c) => showTable("all", c)}
         needAction={needAction.data?.pagination.total}
         needActionFailed={needAction.isError && !needAction.data}
         onViewAttention={() => navigate(`/turns${keep ? `${keep}&` : "?"}status=attention`)}

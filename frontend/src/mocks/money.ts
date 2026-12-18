@@ -35,16 +35,18 @@ export const handlers: MockHandler[] = [
     handle: ({ params, query }) => {
       const base = BY_PROPERTY[params.code];
       if (!base || !PROPERTIES.some((p) => p.property_code === params.code)) throw new MockHttpError(404, `Unknown property ${params.code}`, "NotFound");
-      const raw = Number(query.rent_per_day);
-      if (query.rent_per_day != null && !(raw > 0)) throw new MockHttpError(400, "rent_per_day must be a positive number", "BadRequest");
-      const rent = query.rent_per_day != null ? raw : DEFAULT_RENT;
+      // D47: the real API prices each unit; the mock uses one rent and counts weekends, so calendar days are 1.4x working days.
+      const rent = DEFAULT_RENT;
       const share = RANGE_SHARE[mockRange(query).days];
       const lateSlipDays = Math.round(base.late_slip_days * share.slip);
+      const rentDays = Math.round(lateSlipDays * 1.4 * 10) / 10;
       const res: MoneyResponse = {
         as_of: MOCK_AS_OF,
-        rent_per_day: rent,
+        late_turns: Math.round(6 * share.slip),
         late_slip_days: lateSlipDays,
-        money_at_risk: lateSlipDays * rent,
+        rent_days: rentDays,
+        money_at_risk: rentDays * rent,
+        avg_rent_per_day: rentDays > 0 ? rent : null,
         turns_per_year: base.turns_per_year,
         value_of_one_day_per_year: base.turns_per_year * rent,
         properties: PROPERTIES.map((p) => ({ property_code: p.property_code, name: p.name, turns_per_year: BY_PROPERTY[p.property_code]?.turns_per_year ?? p.turns_in_range })),

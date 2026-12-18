@@ -366,7 +366,7 @@ export function StepJourney({ turn, onSelectStep }: { turn: TurnDetail; onSelect
           )}
         </div>
 
-        {/* Data date marker, above the bars */}
+        {/* "Today" marker (the data date, D19: where the synthetic data ends), above the bars */}
         {asOfPct >= 0 && asOfPct <= 100 && (
           <div aria-hidden className="pointer-events-none absolute inset-y-0 right-0" style={{ left: LABEL_COL }}>
             <span className="absolute top-0 bottom-9 w-0.5 -translate-x-1/2 bg-primary" style={{ left: `${asOfPct}%` }} />
@@ -374,7 +374,7 @@ export function StepJourney({ turn, onSelectStep }: { turn: TurnDetail; onSelect
               className="absolute bottom-1 -translate-x-1/2 whitespace-nowrap rounded-md bg-primary px-2 py-0.5 text-xs font-semibold text-white"
               style={{ left: `${asOfPct}%` }}
             >
-              Data date {formatDay(turn.as_of)}
+              Today · {formatDay(turn.as_of)}
             </span>
           </div>
         )}

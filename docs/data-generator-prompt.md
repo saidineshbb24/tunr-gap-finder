@@ -75,7 +75,7 @@ Volume peaks in Jun to Jul (PCS moving season), but cycle time is shortest then 
 # STAFF
 Each property has 6 to 10 internal technicians. Vendors (6 to 8) are shared across properties, each property using 3 or 4. Each person has hidden speed and reliability profiles; a shared vendor behaves consistently across properties.
 Named staff for Buckley (generate similar profiles elsewhere):
-- Internal: T01 Marcus Reed (fast, reliable), T02 Elena Ruiz (reliable), T03 Dan Whitfield (slow to pick up inspections, start lag 2 to 4 days), T04 Priya Nair, T05 Josh Carter, T06 Lena Fischer (average)
+- Internal: T01 Marcus Reed (fast, reliable), T02 Elena Ruiz (reliable), T03 Dan Whitfield (slow to pick up inspections, start lag 2 to 4 days), T04 Rachel Hughes, T05 Josh Carter, T06 Lena Fischer (average)
 - Vendors: V01 BrightPath Cleaning (cleaning overruns about 40%), V02 Summit Floors (flooring overruns about 50%, slow to accept offers, assignment lag 3 to 5 days), V03 ProCoat Painters (reliable), V04 ReadyHome Repairs (average), V05 SparkleCo Cleaning (reliable)
 
 Assignment: Flooring → V02 about 40% (C5), the rest split between another flooring vendor and technicians; Cleaning → V01 or V05 50/50; Paint → V03 or technician; Repairs → technician or V04; Final QA → T01, T02, T04-type technicians. All names are synthetic.

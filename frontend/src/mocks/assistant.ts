@@ -83,7 +83,7 @@ const GENERIC_ANSWER: Omit<AskResponse, "conversation_id"> = {
 /** Guardrail (TRD 12.2): data we do not have is named, never estimated. */
 const MISSING_DATA_ANSWER: Omit<AskResponse, "conversation_id"> = {
   answer:
-    "I cannot answer that from the data. Turn Gap Finder has no weather, notice date or move-in date records yet, so any number would be an estimate.",
+    "I cannot answer that from the data. TurnOps has no weather, notice date or move-in date records yet, so any number would be an estimate.",
   numbers_used: [],
   links: [],
   tool_calls: [],

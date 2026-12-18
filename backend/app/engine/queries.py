@@ -14,9 +14,9 @@ from statistics import median
 from app.engine.breakdown import cause_threshold
 from app.engine.errors import InvalidOverride, OverrideConflict, ResourceNotFound, StepNotFound, TurnNotFound
 from app.engine.overrides import Override
-from app.engine.rollup import Filters, ResourceJob
+from app.engine.rollup import Filters, ResourceJob, rent_days
 
-SORTS = ("slip_desc", "move_out_desc", "predicted_asc")
+SORTS = ("slip_desc", "move_out_desc", "predicted_asc", "money_desc")  # money_desc: rent at stake, the Impact view (D47)
 OWN = ("late_assignment", "late_start", "overrun")
 STATE = {"finished": "completed", "in_progress": "in_progress", "not_started": "not_started", "incomplete": "incomplete"}
 
@@ -83,6 +83,16 @@ def _open_step(model, tid: str):
     return sf.step, label
 
 
+def _rent(model, tid: str) -> dict:
+    """D47: the turn's slip in calendar days, its unit's daily rent and the rent that slip costs. None when no rents are loaded."""
+    t, f = model.turns.by_id[tid], model.forecasts[tid]
+    slip_cd, _ = rent_days(f, t.move_out, model.calendars.get(t.property_code))
+    if getattr(model, "rents", None) is None:
+        return {"slip_calendar_days": _r(slip_cd), "rent_per_day": None, "money_at_stake": None}
+    daily = model.daily_rent(t.property_code, t.unit_code)
+    return {"slip_calendar_days": _r(slip_cd), "rent_per_day": _r(daily), "money_at_stake": _r(slip_cd * daily)}
+
+
 def _row(model, tid: str) -> dict:
     t, f, c = model.turns.by_id[tid], model.forecasts[tid], causes(model, tid)
     step, label = _open_step(model, tid)
@@ -98,7 +108,7 @@ def _row(model, tid: str) -> dict:
             "predicted_move_in_ready": f.predicted_move_in_ready, "slip_days": _r(f.slip_wd), "status": _status(f),
             "open_step": step, "open_step_label": label, "primary_cause": c["primary_cause"], "root_step": c["root_step"],
             "steps_done": sum(1 for s in f.steps if s.basis == "actual"), "steps_total": len(f.steps),
-            "resources": resources, "root_step_days": root_days}
+            "resources": resources, "root_step_days": root_days, **_rent(model, tid)}
 
 
 # ------------------------------------------------------------------ the list
@@ -122,6 +132,9 @@ def _sort(model, ids: list[str], sort: str) -> list[str]:
         return sorted(ids, key=lambda i: model.turns.by_id[i].move_out, reverse=True)
     if sort == "predicted_asc":
         return sorted(ids, key=lambda i: f[i].predicted_move_in_ready)
+    if sort == "money_desc" and getattr(model, "rents", None) is not None:
+        stake = {i: _rent(model, i)["money_at_stake"] for i in ids}
+        return sorted(ids, key=lambda i: (-stake[i], -f[i].slip_wd, i))
     return sorted(ids, key=lambda i: (-f[i].slip_wd, i))
 
 
@@ -254,7 +267,7 @@ def validate_override(model, turn_id: str, step: str, planned_finish: datetime |
     if not (reason or "").strip():
         raise InvalidOverride("a reason is required")
     if planned_finish is None or planned_finish < model.as_of:
-        raise InvalidOverride("the planned finish must not be before the data date")
+        raise InvalidOverride("the planned finish must not be before today (the data date)")
 
 
 # ------------------------------------------------------------------ one turn
@@ -305,7 +318,7 @@ def turn_detail(model, tid: str) -> dict:
     return {"turn_id": tid, "timeline": timeline, "property_code": t.property_code, "neighborhood_name": t.neighborhood, "unit_code": t.unit_code,
             "bedrooms": t.bedrooms, "move_out_date": t.move_out.date(), "as_of": model.as_of,
             "planned_move_in_ready": fc.planned_move_in_ready, "predicted_move_in_ready": fc.predicted_move_in_ready,
-            "managers_plan_move_in_ready": mp_ready, "slip_days": _r(fc.slip_wd), "status": _status(fc),
+            "managers_plan_move_in_ready": mp_ready, "slip_days": _r(fc.slip_wd), "status": _status(fc), **_rent(model, tid),
             "slip_by_component": _slip_components(model, tid), "root_step": c["root_step"], "primary_cause": c["primary_cause"],
             "contributions": c["contributions"], "data_issues": sorted({i for s in t.steps.values() for i in s.issues}),
             "pre_move_out": [{"work_type": a.work_type, "status": a.status, "start": a.actual_start, "finish": a.actual_end} for a in t.pre_move_out],
