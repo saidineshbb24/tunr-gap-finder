@@ -51,7 +51,7 @@ How do we know it's right? We planted the answers. A separate scorer reads the h
 
 ### 10. How we used AI (2:42 to 3:00, about 18 s)
 
-AI was with us throughout. We grilled the TRD with it, from 0.1 to 1.0, recording 47 decisions. We built with Claude Code and our team's skills, checking every change in a browser. [Add one example of your own here.] One rule held: AI never calculates. Every number comes from the engine.
+AI was with us throughout. We used it to challenge our spec, draft after draft, and recorded 47 decisions along the way. We built with Claude Code and our team's skills, checking every change in a browser. [Add one example of your own here.] One rule held: AI never calculates. Every number comes from the engine.
 
 ## Part 3: What we cut and what's next (1 minute)
 

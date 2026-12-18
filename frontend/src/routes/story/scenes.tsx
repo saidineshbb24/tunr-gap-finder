@@ -311,7 +311,7 @@ export const SCENES: Scene[] = [
           <Glass className="mt-2 flex w-full flex-col gap-6 text-left">
             <div className="flex items-baseline justify-between">
               <span className="text-[18px] font-semibold text-ink">A Lakeside turn, planned Fri 11 Dec, predicted Fri 18 Dec</span>
-              <span className="text-[15px] text-muted">TRD example 3</span>
+              <span className="text-[15px] text-muted">Worked example</span>
             </div>
             <div className="flex h-14 w-full gap-1.5 overflow-hidden rounded-2xl">
               {parts.map((p, i) => (
@@ -361,9 +361,9 @@ export const SCENES: Scene[] = [
         <div className="mt-2 grid w-full grid-cols-4 gap-4 text-left">
           {[
             { big: "Working days", head: "Real calendars", sub: "Each property's hours and holidays; a weekend never counts as a late start." },
-            { big: "77% → 34%", head: "A plan allowance (D40)", sub: "Typical step times alone made 77% of turns late by design." },
-            { big: "> 2 hours", head: "Causes named fairly (D43)", sub: "No resource is blamed for a few minutes of noise." },
-            { big: "Calendar days", head: "Rent per unit (D47)", sub: "Rent is paid every day, at each unit's own rent." },
+            { big: "77% → 34%", head: "A plan allowance", sub: "Typical step times alone made 77% of turns late by design." },
+            { big: "> 2 hours", head: "Causes named fairly", sub: "No resource is blamed for a few minutes of noise." },
+            { big: "Calendar days", head: "Rent per unit", sub: "Rent is paid every day, at each unit's own rent." },
           ].map((d) => (
             <Glass key={d.head} className="flex flex-col gap-3 p-5">
               <span className="text-gradient text-[28px] font-semibold leading-tight tracking-[-0.8px]">{d.big}</span>
@@ -460,14 +460,14 @@ export const SCENES: Scene[] = [
     title: "How we used AI",
     seconds: 18,
     notes:
-      "AI was with us throughout. We grilled the TRD with it, from 0.1 to 1.0, recording 47 decisions. We built with Claude Code and our team's skills, checking every change in a browser. [Add one example of your own here.] One rule held: AI never calculates. Every number comes from the engine.",
+      "AI was with us throughout. We used it to challenge our spec, draft after draft, and recorded 47 decisions along the way. We built with Claude Code and our team's skills, checking every change in a browser. [Add one example of your own here.] One rule held: AI never calculates. Every number comes from the engine.",
     render: () => (
       <Frame>
         <Eyebrow>How we used AI</Eyebrow>
         <Headline>AI wrote with us, never for the numbers</Headline>
         <div className="mt-2 grid w-full grid-cols-3 gap-5 text-left">
           {[
-            { n: "01", head: "Plan with it", sub: "The TRD was grilled from 0.1 to 1.0; every choice became one of 47 recorded decisions." },
+            { n: "01", head: "Plan with it", sub: "Our spec was challenged draft after draft until it held; every choice became one of 47 recorded decisions." },
             { n: "02", head: "Build with it", sub: "Claude Code with the team's skills: test-first engine, code review, design, and every change checked in a real browser." },
             { n: "03", head: "Never let it calculate", sub: "Every number on screen comes from the engine's rules, so each one can be traced and tested." },
           ].map((c) => (
@@ -496,7 +496,7 @@ export const SCENES: Scene[] = [
         <Headline>We cut on purpose, to keep the core true</Headline>
         <div className="mt-2 grid w-full grid-cols-3 gap-4 text-left">
           {[
-            { head: "Portfolio view", why: "The demo runs on one property, Buckley (D31)" },
+            { head: "Portfolio view", why: "The demo runs on one property, Buckley" },
             { head: "ML prediction", why: "The rule-based prediction carries the demo" },
             { head: "What-if and live updates", why: "Parked until the core is proven" },
           ].map((c, i) => (
